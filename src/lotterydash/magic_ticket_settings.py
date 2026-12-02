@@ -33,7 +33,7 @@ def configure(parent):
         w.setMaximumDate(QDate.currentDate())
         controls[key]=w
         form.addRow(label,w)
-    combo("calendar","Calendar matching",[("Today's month and day","today"),("All dates in range","all"),("Custom month/day","custom")])
+    combo("calendar","Calendar matching",[("Target drawing month and day","today"),("All dates in range","all"),("Custom month/day","custom")])
     combo("month","Custom month",[(str(i),i) for i in range(1,13)])
     combo("day","Custom day",[(str(i),i) for i in range(1,32)])
     combo("session","Research session",[("Match each panel","panel"),("Both sessions","both"),("Midday","midday"),("Evening","evening")])
