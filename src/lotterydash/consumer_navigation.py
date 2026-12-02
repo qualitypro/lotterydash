@@ -31,9 +31,13 @@ def install_navigation(window):
             viewport.setMinimumSize(0, 0)
             viewport.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
             viewport.setWidget(editor)
+            # QTabWidget disables its page when the tab is unavailable.
+            # Reparenting that page must not retain explicit disabled state.
+            editor.setEnabled(True)
             tabs.insertTab(0, viewport, label)
             tabs.currentChanged.connect(lambda index: viewport.verticalScrollBar().setValue(0) if index == 0 else None)
             tabs.setTabEnabled(0, enabled)
+            editor.setEnabled(True)
             tabs.setCurrentIndex(current)
         finally:
             tabs.blockSignals(False)
