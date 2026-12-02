@@ -824,6 +824,12 @@ def main():
     install_consumer_workspace(window)
     from .consumer_navigation import install_navigation
     install_navigation(window)
+    # Use native window controls rather than duplicate custom chrome.
+    from PySide6.QtCore import Qt
+    window.setWindowFlag(Qt.WindowType.FramelessWindowHint, False)
+    window.app_title_bar.hide()
+    window.context_label.hide()
+    window.setWindowTitle("LotteryDash")
     window.show()
     return app.exec()
 
