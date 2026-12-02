@@ -815,57 +815,8 @@ def main():
     import sys
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
-    app.setStyleSheet("""
-        QMainWindow { background: #eef2f7; color: #17283d; }
-        QWidget { color: #17283d; font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 12px; }
-        QFrame#projectContextContainer { background: #f0f5fb; border-top: 1px solid #cbd8e7; }
-        QWidget#projectContextHelp { background: #f0f5fb; color: #17283d; }
-        QFrame#applicationChrome { background: #101f32; border: 1px solid #304968; border-radius: 7px; }
-        QFrame#applicationWorkspacePanel { background: #ffffff; border: 1px solid #cbd8e7; border-radius: 7px; }
-        QMenuBar#workspaceMenuBar { background: #e8eef6; color: #20344d; padding: 2px 8px; border-top: 1px solid #304968; border-bottom: 1px solid #c7d4e3; }
-        QMenuBar#workspaceMenuBar::item { background: transparent; padding: 4px 12px; border-radius: 4px; }
-        QMenuBar#workspaceMenuBar::item:selected { background: #cbdff5; color: #123b64; }
-        QWidget#appTitleBar { background: #101f32; border-radius: 5px; }\n        QLabel#windowDragHint { color: #a6bbd2; font-size: 10px; padding-left: 10px; }\n        QLabel#appWindowTitle { color: #f3f7fd; font-weight: 700; font-size: 12px; }\n        QToolButton#windowControl, QToolButton#windowCloseButton { background: #2c4563; color: #ffffff; border: 1px solid #68819e; border-radius: 5px; font-size: 18px; font-weight: 700; }\n        QToolButton#windowControl:hover { background: #34506d; }\n        QToolButton#windowCloseButton { background: #a83240; border-color: #d66a74; }\n        QToolButton#windowCloseButton:hover { background: #dc4653; color: white; }\n        QLabel#toolbarContext { color: #bcd5f2; font-size: 11px; }\n        QToolButton#headerAction { background: #2a4565; color: #f0f6ff; border: 1px solid #54718f; border-radius: 4px; padding: 3px 8px; }\n        QToolButton#headerAction:hover { background: #365b80; }\n        QFrame#workspaceHeader { background: #172d49; border: 1px solid #284565; border-radius: 6px; }
-        QFrame#workspaceHeader QLabel { color: #f4f8ff; }
-        QLabel#brandEyebrow { color: #9bc8fa; font-size: 10px; font-weight: 700; }
-        QLabel#projectTitle { color: #c8d8eb; font-size: 12px; }
-        QFrame#workspaceHeader QLabel#sectionTitle { color: #ffffff; font-size: 12px; }
-        QComboBox#primaryGameSelector { background: #ffffff; color: #17283d; border: 2px solid #79b6f1; font-weight: 700; min-height: 22px; }
-        QLabel#gameNotice { background: #e2edfa; color: #284d77; border: 1px solid #c6dcf5; border-radius: 4px; padding: 3px 7px; }
-        QTabWidget#workspaceTabs::pane { border: 1px solid #d7e1ed; background: #ffffff; border-radius: 0 9px 9px 9px; }
-        QTabBar::tab { background: #e0e7f0; color: #4c6179; padding: 5px 10px; margin-right: 2px; border: 1px solid #d2deeb; border-bottom: none; border-radius: 7px 7px 0 0; }
-        QTabBar::tab:selected { background: #ffffff; color: #1765a9; font-weight: 700; border-top: 2px solid #2685dc; padding-top: 4px; }
-        QTabBar::tab:hover:!selected { background: #d4e5f7; }
-        QTabBar::tab:disabled { color: #9ba8b8; background: #edf0f4; }
-        QPushButton { background: #e9f0f8; color: #1b3857; border: 1px solid #c7d7e8; border-radius: 4px; padding: 3px 8px; min-height: 19px; font-weight: 500; }
-        QPushButton:hover { background: #d9eafb; border-color: #8db9e3; }
-        QPushButton:pressed { background: #c7dff5; }
-        QPushButton:focus { border: 2px solid #2685dc; }
-        QPushButton:disabled { color: #96a6b8; background: #edf1f5; }
-        QPushButton#primaryButton { background: #2582d5; color: white; border-color: #459ce4; font-weight: 700; }
-        QPushButton#primaryButton:hover { background: #176ab5; }
-        QPushButton#headerAction { background: #2a4565; color: #f0f6ff; border-color: #54718f; }
-        QPushButton#headerAction:hover { background: #365b80; }
-        QPushButton#subtleButton { background: transparent; color: #52677f; border-color: transparent; }
-        QPushButton#subtleButton:hover { background: #e7edf5; }
-        QLineEdit, QComboBox { background: white; border: 1px solid #c5d3e3; border-radius: 4px; padding: 3px 6px; min-height: 19px; selection-background-color: #2685dc; }
-        QLineEdit:focus, QComboBox:focus { border: 2px solid #2685dc; }
-        QLineEdit:disabled, QComboBox:disabled { background: #edf1f5; color: #93a2b4; }
-        QFrame#panelSheet { background: white; border: 1px solid #dce4ed; border-radius: 9px; }
-        QWidget#panelRowEven { background: #f2f6fb; }
-        QWidget#panelRowOdd { background: #ffffff; }
-        QLabel#sectionTitle { font-size: 14px; font-weight: 700; }
-        QLabel#columnHeader { color: #526a84; font-size: 11px; font-weight: 700; }
-        QLabel#mutedLabel { color: #63778d; }
-        QFrame#visualGuide { background: #eaf3fc; border: 1px solid #c9dff5; border-radius: 9px; }
-        QProgressBar { border: 1px solid #d0deec; border-radius: 6px; background: #e8edf4; text-align: center; color: #172638; }
-        QProgressBar::chunk { background: #2582d5; border-radius: 5px; }
-        QCheckBox { spacing: 6px; }
-        QDockWidget { font-weight: 700; color: #23496e; }
-        QTextBrowser { background: #ffffff; border: 1px solid #d9e3ee; border-radius: 7px; }
-        QStatusBar { background: #e5edf6; color: #47617d; }
-        QToolTip { background: #172d49; color: #ffffff; border: 1px solid #54718f; padding: 5px; }
-    """)
+    from .consumer_theme import STYLESHEET
+    app.setStyleSheet(STYLESHEET)
     from .help_tooltips import install_help
     app._lotterydash_help = install_help(app)
     window = MainWindow()
