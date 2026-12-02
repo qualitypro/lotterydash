@@ -9,7 +9,7 @@ def setup_steps(project):
         bool(project.get("name")),
         bool(project.get("scan")),
         bool(project.get("mapping")),
-        bool(project.get("mapping_approved")),
+        bool(project.get("mapping") and project.get("mapping_approved")),
     )
 
 
@@ -30,6 +30,10 @@ def install_consumer_workspace(window):
     progress.setRange(0, 4)
     progress.setFormat("Project setup: %v of %m steps")
     layout.addWidget(progress)
+    readiness = QPushButton()
+    readiness.setToolTip("Review project setup; this does not certify printer alignment.")
+    window.centralWidget().layout().insertWidget(1, readiness)
+    readiness.clicked.connect(lambda: window.tabs.setCurrentWidget(page))
 
     def button(label, callback):
         item = QPushButton(label)
@@ -37,7 +41,8 @@ def install_consumer_workspace(window):
         layout.addWidget(item)
         return item
 
-    button("Set up a new game", lambda: window.new_project_dialog())
+    primary = button("Set up a new game", lambda: window.new_project_dialog())
+    primary.setObjectName("primaryButton")
     button("Open existing project", lambda: window.open_project_dialog())
     steps = (
         ("Configure project", lambda: window.edit_game_setup()),
@@ -56,6 +61,7 @@ def install_consumer_workspace(window):
         project = window.project
         values = setup_steps(project)
         progress.setValue(sum(values))
+        readiness.setText(f"Setup: {sum(values)}/4 · Review steps")
         status.setText(
             "Current project: " + str(project.get("name", "Unnamed"))
             if project else "Create or open a project to begin."
