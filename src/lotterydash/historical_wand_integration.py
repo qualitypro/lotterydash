@@ -158,6 +158,8 @@ class HistoricalWandIntegration:
 
             self.buttons[panel.letter] = button
 
+        from .magic_ticket import install_magic_ticket
+        install_magic_ticket(editor, snapshot_provider, wand_icon())
         editor._historical_wand_integration = self
 
     def open_panel(self, panel):
