@@ -4,8 +4,8 @@ from datetime import date
 from .magic_ticket_settings import configure, load_settings
 from .historical_intelligence_details import IntelligenceSnapshot
 from dataclasses import replace
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton
+from PySide6.QtCore import Qt, QDate
+from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton, QDateEdit, QHBoxLayout, QLabel
 from .historical_intelligence import WeightingMode
 
 
@@ -53,17 +53,34 @@ def install_magic_ticket(editor, provider, icon):
     settings_button.clicked.connect(lambda: configure(editor))
     heading.insertWidget(index + 2, settings_button)
 
+    date_row = QHBoxLayout()
+    date_row.addWidget(QLabel('Target drawing date', editor))
+    target_date = QDateEdit(QDate.currentDate(), editor)
+    target_date.setCalendarPopup(True)
+    target_date.setDisplayFormat('MMM d, yyyy')
+    target_date.setMinimumDate(QDate.currentDate())
+    target_date.setToolTip('Select the intended drawing date for historical calendar matching. Does not schedule a purchase.')
+    date_row.addWidget(target_date)
+    date_row.addStretch()
+    editor.layout().insertLayout(1, date_row)
+    editor.magic_ticket_target_date = target_date
+
     def generate():
         panels = tuple(editor.panels)
         options = load_settings()
+        target_date.setMinimumDate(QDate.currentDate())
+        target = target_date.date().toPython()
         start = date.fromisoformat(options["start"])
-        end = date.fromisoformat(options["end"]) if options["end"] else date.today()
+        end = min(date.today(), date.fromisoformat(options["end"])) if options["end"] else date.today()
+        if start > end:
+            QMessageBox.warning(editor, "Magic Ticket unavailable", "Historical start date is after the available research cutoff.")
+            return
         global_options = editor.global_options()
         wager = options["wager"]
         filters = []
         for p in panels:
             f = default_filters(p)
-            month, day = (f.month, f.day) if options["calendar"] == "today" else ((options["month"], options["day"]) if options["calendar"] == "custom" else (None,None))
+            month, day = (target.month, target.day) if options["calendar"] == "today" else ((options["month"], options["day"]) if options["calendar"] == "custom" else (None,None))
             sessions = f.sessions if options["session"] == "panel" else (("midday","evening") if options["session"] == "both" else (options["session"],))
             filters.append(replace(f, as_of=end, year_from=start.year, year_until=end.year, month=month, day=day, sessions=sessions, weighting=WeightingMode(options["weighting"]), half_life_years=options["half_life"]))
         draws = [p.draw.currentData() for p in panels]
@@ -89,7 +106,7 @@ def install_magic_ticket(editor, provider, icon):
         finally:
             QApplication.restoreOverrideCursor()
         answer = QMessageBox.question(editor, "Magic Ticket",
-            "Replace all five panels with historically ranked combinations?\n\n"
+            f"Replace all five panels with historically ranked combinations for {target:%B %d, %Y}?\n\n"
             + "\n".join(f"{p.letter}: {n}" for p, n in zip(panels, candidates))
             + f"\n\nStraight, ${wager} per panel, existing draw selections. " + ("Preserve global options. " if options["preserve"] else "Reset global options. ") + 
             "Historical frequency does not improve drawing odds. No printing or purchase.",
