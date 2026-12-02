@@ -1,18 +1,39 @@
 """Generate a full ticket from descriptive historical rankings."""
 from collections import Counter
+from datetime import date
+from .magic_ticket_settings import configure, load_settings
+from .historical_intelligence_details import IntelligenceSnapshot
 from dataclasses import replace
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton
 from .historical_intelligence import WeightingMode
 
 
-def rank_candidates(snapshot):
+def rank_candidates(snapshot, strategy='exact'):
+    if strategy == 'position':
+        from itertools import product
+        weights = [{r.label:r.share for r in rows} for rows in snapshot.summary.position_frequencies]
+        if not snapshot.summary.drawing_count:
+            return ()
+        return tuple(sorted((''.join(n) for n in product('0123456789', repeat=3) if all(weights[i][d]>0 for i,d in enumerate(n))), key=lambda n: (-weights[0][n[0]]*weights[1][n[1]]*weights[2][n[2]], n)))
     weights = Counter()
     counts = Counter()
     for row, weight in snapshot.weighted_rows:
         weights[row.combination] += weight
         counts[row.combination] += 1
-    return tuple(sorted(weights, key=lambda n: (-weights[n], -counts[n], n)))
+    ranked = tuple(sorted(weights, key=lambda n: (-weights[n], -counts[n], n)))
+    if strategy == 'box':
+        groups = Counter()
+        for n in ranked: groups[''.join(sorted(n))] += weights[n]
+        seen = set()
+        result = []
+        for n in sorted(ranked, key=lambda n: (-groups[''.join(sorted(n))], -weights[n], n)):
+            key = ''.join(sorted(n))
+            if key not in seen:
+                seen.add(key)
+                result.append(n)
+        return tuple(result)
+    return ranked
 
 
 def install_magic_ticket(editor, provider, icon):
@@ -26,10 +47,25 @@ def install_magic_ticket(editor, provider, icon):
         raise RuntimeError("Cannot locate full ticket randomizer")
     heading.insertWidget(index + 1, button)
     editor.magic_ticket_button = button
+    settings_button = QPushButton('⚙', editor)
+    settings_button.setAccessibleName('Magic Ticket Settings')
+    settings_button.setToolTip('Magic Ticket Settings')
+    settings_button.clicked.connect(lambda: configure(editor))
+    heading.insertWidget(index + 2, settings_button)
 
     def generate():
         panels = tuple(editor.panels)
-        filters = [replace(default_filters(p), weighting=WeightingMode.RECENCY) for p in panels]
+        options = load_settings()
+        start = date.fromisoformat(options["start"])
+        end = date.fromisoformat(options["end"]) if options["end"] else date.today()
+        global_options = editor.global_options()
+        wager = options["wager"]
+        filters = []
+        for p in panels:
+            f = default_filters(p)
+            month, day = (f.month, f.day) if options["calendar"] == "today" else ((options["month"], options["day"]) if options["calendar"] == "custom" else (None,None))
+            sessions = f.sessions if options["session"] == "panel" else (("midday","evening") if options["session"] == "both" else (options["session"],))
+            filters.append(replace(f, as_of=end, year_from=start.year, year_until=end.year, month=month, day=day, sessions=sessions, weighting=WeightingMode(options["weighting"]), half_life_years=options["half_life"]))
         draws = [p.draw.currentData() for p in panels]
         candidates = []
         cache = {}
@@ -37,13 +73,15 @@ def install_magic_ticket(editor, provider, icon):
         try:
             for f in filters:
                 if f not in cache:
-                    cache[f] = rank_candidates(provider(f))
-                choice = next((n for n in cache[f] if n not in candidates), None)
+                    snapshot = provider(f)
+                    snapshot = IntelligenceSnapshot((row for row in snapshot.observations if start <= row.draw_date <= end), f)
+                    cache[f] = rank_candidates(snapshot, options['ranking'])
+                choice = next((n for n in cache[f] if not options['unique'] or (n not in candidates and (options['ranking'] != 'box' or ''.join(sorted(n)) not in {''.join(sorted(c)) for c in candidates}))), None)
                 if choice is None:
                     raise ValueError("Not enough distinct historical combinations for this date and session.")
                 candidates.append(choice)
             for p, draw in zip(panels, draws):
-                if min(p.play_type.findData("straight"), p.amount.findData("1.00"), p.draw.findData(draw)) < 0:
+                if min(p.play_type.findData("straight"), p.amount.findData(wager), p.draw.findData(draw)) < 0:
                     raise ValueError("Unsupported ticket configuration")
         except Exception as error:
             QMessageBox.warning(editor, "Magic Ticket unavailable", str(error))
@@ -53,7 +91,7 @@ def install_magic_ticket(editor, provider, icon):
         answer = QMessageBox.question(editor, "Magic Ticket",
             "Replace all five panels with historically ranked combinations?\n\n"
             + "\n".join(f"{p.letter}: {n}" for p, n in zip(panels, candidates))
-            + "\n\nStraight, $1 per panel, existing draw selections. Reset global options. "
+            + f"\n\nStraight, ${wager} per panel, existing draw selections. " + ("Preserve global options. " if options["preserve"] else "Reset global options. ") + 
             "Historical frequency does not improve drawing odds. No printing or purchase.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No)
@@ -64,10 +102,12 @@ def install_magic_ticket(editor, provider, icon):
             p.enabled.setChecked(True)
             p.manual.setChecked(True)
             p.play_type.setCurrentIndex(p.play_type.findData("straight"))
-            p.amount.setCurrentIndex(p.amount.findData("1.00"))
+            p.amount.setCurrentIndex(p.amount.findData(wager))
             p.draw.setCurrentIndex(p.draw.findData(draw))
             p.set_digits(n)
             p._panel_toggled(True)
+        if options['preserve']:
+            editor.set_global_options(global_options)
         editor._changed()
 
     button.clicked.connect(generate)
