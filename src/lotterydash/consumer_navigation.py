@@ -1,0 +1,87 @@
+"""Sidebar presentation over the existing workspace stack.
+
+Keep tab indices and lifecycle callbacks intact.
+"""
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QButtonGroup,
+    QStyle, QFrame,
+)
+
+
+def install_navigation(window):
+    tabs = window.tabs
+    if hasattr(window, "_consumer_navigation"):
+        return
+    parent = tabs.parentWidget()
+    layout = parent.layout()
+    layout.removeWidget(tabs)
+    shell = QWidget(parent)
+    window._consumer_navigation = shell
+    row = QHBoxLayout(shell)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.setSpacing(0)
+    sidebar = QFrame(shell)
+    sidebar.setObjectName("consumerSidebar")
+    sidebar.setFixedWidth(190)
+    column = QVBoxLayout(sidebar)
+    column.setContentsMargins(12, 20, 12, 12)
+    column.setSpacing(5)
+    heading = QLabel("WORKSPACE")
+    heading.setObjectName("navigationHeading")
+    column.addWidget(heading)
+    group = QButtonGroup(sidebar)
+    group.setExclusive(True)
+    buttons = {}
+    entries = (
+        ("Overview", "Overview", QStyle.StandardPixmap.SP_DirHomeIcon),
+        ("Play", "Prepare ticket", QStyle.StandardPixmap.SP_FileDialogDetailedView),
+        ("Playslip", "Playslip preview", QStyle.StandardPixmap.SP_FileIcon),
+        ("Mapping Studio", "Mapping studio", QStyle.StandardPixmap.SP_FileDialogContentsView),
+        ("Print / Proof", "Print & proof", QStyle.StandardPixmap.SP_DialogSaveButton),
+        ("Settings", "Project settings", QStyle.StandardPixmap.SP_FileDialogInfoView),
+        ("Element Guide", "Help & guide", QStyle.StandardPixmap.SP_DialogHelpButton),
+    )
+    for source, label, icon in entries:
+        index = next((i for i in range(tabs.count()) if tabs.tabText(i) == source), -1)
+        if index < 0:
+            continue
+        button = QPushButton(label, sidebar)
+        button.setObjectName("navigationItem")
+        button.setCheckable(True)
+        button.setIcon(window.style().standardIcon(icon))
+        button.setMinimumHeight(38)
+        group.addButton(button, index)
+        buttons[index] = button
+        column.addWidget(button)
+        button.clicked.connect(lambda checked=False, i=index: tabs.setCurrentIndex(i))
+    column.addStretch()
+    collapse = QPushButton("Collapse navigation", sidebar)
+    collapse.setObjectName("navigationItem")
+    column.addWidget(collapse)
+    labels = {i: b.text() for i, b in buttons.items()}
+
+    def toggle():
+        compact = sidebar.width() > 70
+        sidebar.setFixedWidth(56 if compact else 190)
+        heading.setVisible(not compact)
+        for i, button in buttons.items():
+            button.setToolTip(labels[i])
+            button.setText("" if compact else labels[i])
+        collapse.setText("»" if compact else "Collapse navigation")
+
+    collapse.clicked.connect(toggle)
+    row.addWidget(sidebar)
+    tabs.setParent(shell)
+    tabs.tabBar().hide()
+    row.addWidget(tabs, 1)
+    layout.addWidget(shell, 1)
+
+    def sync(index):
+        for i, button in buttons.items():
+            button.setEnabled(tabs.isTabEnabled(i))
+            button.setChecked(i == index)
+
+    tabs.currentChanged.connect(sync)
+    window.game_selector.currentIndexChanged.connect(lambda *_: sync(tabs.currentIndex()))
+    sync(tabs.currentIndex())
