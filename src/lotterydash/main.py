@@ -173,7 +173,7 @@ class MainWindow(LegacyMainWindow):
         from PySide6.QtWidgets import QTabWidget, QGroupBox
         super().__init__()
         from PySide6.QtCore import Qt
-        self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowTitleHint |
+        self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowTitleHint |
                             Qt.WindowType.WindowSystemMenuHint | Qt.WindowType.WindowMinMaxButtonsHint |
                             Qt.WindowType.WindowCloseButtonHint)
         from .projects import GAMES, GAME_GROUPS
@@ -187,9 +187,9 @@ class MainWindow(LegacyMainWindow):
         outer = QVBoxLayout(container)
         outer.setContentsMargins(5, 3, 5, 3)
         outer.setSpacing(2)
-        from .app_title_bar import AppTitleBar
+        from .app_title_bar import AppTitleBar, WindowEdgeController
         self.app_title_bar = AppTitleBar(self)
-        self.app_title_bar.hide()
+        self.window_edge_controller = WindowEdgeController(self)
         from PySide6.QtWidgets import QFrame
         chrome = QFrame(container)
         chrome.setObjectName("applicationChrome")
@@ -828,10 +828,9 @@ def main():
     from .device_workspace import DeviceWorkspace
     window.tabs.addTab(DeviceWorkspace(window.tabs), "Printers & scanners")
     install_navigation(window)
-    # Use native window controls rather than duplicate custom chrome.
+    # Custom chrome delegates move and resize to the desktop compositor.
     from PySide6.QtCore import Qt
-    window.setWindowFlag(Qt.WindowType.FramelessWindowHint, False)
-    window.app_title_bar.hide()
+    window.app_title_bar.show()
     window.context_label.hide()
     window.setWindowTitle("LotteryDash")
     from PySide6.QtCore import QSettings, QTimer
@@ -851,7 +850,9 @@ def main():
         action.triggered.connect(callback)
         window.addAction(action)
         return action
-    menu = window.menuBar().addMenu("Window")
+    from PySide6.QtWidgets import QMenuBar
+    bars = window.findChildren(QMenuBar)
+    menu = (bars[0] if bars else window.menuBar()).addMenu("Window")
     menu.addAction(window_action("Maximize", "", window.showMaximized))
     menu.addAction(window_action("Restore window", "", window.showNormal))
     menu.addAction(window_action("Minimize", "", window.showMinimized))
