@@ -46,7 +46,7 @@ def install_methodology_dock(window):
     """Keep a separate, context-sensitive mathematical reference visible."""
     from html import escape
     from PySide6.QtCore import Qt, QTimer
-    from PySide6.QtWidgets import QDockWidget, QMenuBar, QWidget, QHBoxLayout, QLabel, QToolButton, QSizePolicy
+    from PySide6.QtWidgets import QMenuBar, QWidget, QHBoxLayout, QLabel, QToolButton, QSizePolicy
     from .magic_ticket_settings import load_settings
     from PySide6.QtWidgets import QSplitter
     from PySide6.QtGui import QAction
@@ -137,9 +137,9 @@ def install_methodology_dock(window):
             browser.setHtml(f"<h2>{title}</h2><p>No verified mathematical methodology "
                             "is registered for this workspace yet.</p>")
     window.tabs.currentChanged.connect(refresh)
-    timer = QTimer(dock)
+    timer = QTimer(pane)
     timer.setInterval(500)
     timer.timeout.connect(refresh)
     timer.start()
     refresh()
-    return dock
+    return pane
