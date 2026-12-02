@@ -13,6 +13,7 @@ from .reactive_requests import LatestRequest
 from PySide6.QtWidgets import (
     QComboBox,
     QCalendarWidget,
+    QToolButton,
     QDoubleSpinBox,
     QGridLayout,
     QGroupBox,
@@ -209,7 +210,14 @@ class InteractiveHistoricalIntelligenceDialog(
         grid.addWidget(self.calendar, 5, 0, 1, 6)
         self.calendar.clicked.connect(self._calendar_selected)
         self.calendar.clicked.connect(lambda *_: calendar_button.setChecked(False))
-        self.layout().insertWidget(1, self.filter_group)
+        filter_toggle = QToolButton()
+        filter_toggle.setText("Show research filters")
+        filter_toggle.setCheckable(True)
+        filter_toggle.toggled.connect(self.filter_group.setVisible)
+        filter_toggle.toggled.connect(lambda checked: filter_toggle.setText("Hide research filters" if checked else "Show research filters"))
+        self.layout().insertWidget(1, filter_toggle)
+        self.layout().insertWidget(2, self.filter_group)
+        self.filter_group.hide()
 
         self._populate_controls(filters)
 
@@ -446,6 +454,7 @@ class InteractiveHistoricalIntelligenceDialog(
             self.filter_feedback.setText("Unable to refresh historical data. Please retry.")
             self.apply_button.setEnabled(True)
             self.apply_button.show()
+            self.filter_group.show()
             return
         self.set_snapshot(snapshot)
         self._mark_pending()
