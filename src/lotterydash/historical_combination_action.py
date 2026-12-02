@@ -170,11 +170,24 @@ class CombinationPlayAction(QWidget):
                 str(exc),
             )
 
+        chart_before = tuple(self.chart.bubbles)
+
+        def is_current():
+            return (
+                self.selected_digits() == digits
+                and self.chart._match_mode == match_mode
+                and tuple(self.chart.bubbles) == chart_before
+                and self.isEnabled()
+                and self.chart.isEnabled()
+            )
+
+        if not is_current():
+            return result(TransferStatus.STALE, "Historical selection is no longer current.")
+
         if not ordering_required:
-            return controller.transfer(digits)
+            return controller.transfer(digits, is_current=is_current)
 
         before = capture_editor(controller.editor)
-        chart_before = tuple(self.chart.bubbles)
 
         ordering = choose_ordering(
             digits,
@@ -212,7 +225,7 @@ class CombinationPlayAction(QWidget):
 
         # The original controller retains replacement
         # confirmation and its own stale-state protections.
-        return controller.transfer(ordering)
+        return controller.transfer(ordering, is_current=is_current)
 
     def _transfer_selected(self, *_):
         if self._busy:
