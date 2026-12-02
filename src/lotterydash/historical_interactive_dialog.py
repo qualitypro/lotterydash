@@ -91,7 +91,7 @@ class InteractiveHistoricalIntelligenceDialog(
         self.initial_filters = filters
         self._loading = False
 
-        snapshot = self._load_snapshot(filters)
+        snapshot = IntelligenceSnapshot((), filters)
 
         super().__init__(
             editor,
@@ -268,7 +268,10 @@ class InteractiveHistoricalIntelligenceDialog(
         self._refresh_timer.timeout.connect(self.apply_filters)
         self.finished.connect(self._stop_refresh)
         self.apply_button.setText("Retry refresh")
-        self._mark_pending()
+        self._initial_load = True
+        self._set_research_ready(False)
+        self.filter_feedback.setText("Loading historical drawings…")
+        self._refresh_timer.start()
 
         from .historical_action_visibility import (
             install_visible_actions,
@@ -417,7 +420,7 @@ class InteractiveHistoricalIntelligenceDialog(
             return
         self._requests.invalidate()
         self._refresh_timer.stop()
-        pending = self.selected_filters() != self.snapshot.filters
+        pending = self._initial_load or self.selected_filters() != self.snapshot.filters
         self._set_research_ready(not pending)
         self.apply_button.hide()
         self.filter_feedback.setText(
@@ -432,7 +435,7 @@ class InteractiveHistoricalIntelligenceDialog(
             return False
         self._refresh_timer.stop()
         requested = self.selected_filters()
-        if requested == self.snapshot.filters:
+        if not self._initial_load and requested == self.snapshot.filters:
             self._mark_pending()
             return True
         token = self._requests.begin(requested)
@@ -456,6 +459,7 @@ class InteractiveHistoricalIntelligenceDialog(
             self.apply_button.show()
             self.filter_group.show()
             return
+        self._initial_load = False
         self.set_snapshot(snapshot)
         self._mark_pending()
 
