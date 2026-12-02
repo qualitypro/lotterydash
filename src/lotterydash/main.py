@@ -823,6 +823,8 @@ def main():
     from .consumer_workspace import install_consumer_workspace
     install_consumer_workspace(window)
     from .consumer_navigation import install_navigation
+    from .device_workspace import DeviceWorkspace
+    window.tabs.addTab(DeviceWorkspace(window.tabs), "Printers & scanners")
     install_navigation(window)
     # Use native window controls rather than duplicate custom chrome.
     from PySide6.QtCore import Qt
