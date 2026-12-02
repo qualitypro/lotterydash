@@ -57,7 +57,7 @@ def install_methodology_dock(window):
     splitter.setHandleWidth(10)
     splitter.setStyleSheet("QSplitter#methodologySplitter::handle { background: #40516a; } QSplitter#methodologySplitter::handle:hover { background: #80b5ff; }")
     pane = QWidget(splitter)
-    pane.setMinimumSize(240, 150)
+    pane.setMinimumWidth(240)
     layout = QVBoxLayout(pane)
     layout.setContentsMargins(4, 2, 4, 4)
     title_layout = QHBoxLayout()
@@ -65,9 +65,10 @@ def install_methodology_dock(window):
     title_layout.addStretch()
     layout.addLayout(title_layout)
     browser = QTextBrowser(pane)
-    browser.setMinimumHeight(100)
-    browser.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+    browser.setMinimumHeight(0)
+    browser.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
     layout.addWidget(browser, 1)
+    layout.setSpacing(0)
     # The central layout's minimum size must not consume the splitter range.
     workspace = QScrollArea(splitter)
     workspace.setObjectName('methodologyWorkspaceViewport')
@@ -104,6 +105,29 @@ def install_methodology_dock(window):
         button.setToolTip(tip)
         button.clicked.connect(callback)
         title_layout.addWidget(button)
+    # Keep the title bar visible at the smallest splitter position.
+    def update_minimum():
+        pane.setMinimumHeight(title_layout.minimumSize().height() + 6)
+    update_minimum()
+    def toggle_compact():
+        if splitter.orientation() != Qt.Orientation.Vertical:
+            orient(Qt.Orientation.Vertical)
+        sizes = splitter.sizes()
+        total = sum(sizes)
+        minimum = pane.minimumHeight()
+        if sizes[1] <= minimum + 4:
+            desired = getattr(pane, '_expanded_height', 240)
+        else:
+            pane._expanded_height = sizes[1]
+            desired = minimum
+        splitter.setSizes([max(0, total - desired), desired])
+    compact = QToolButton(pane)
+    compact.setText('▁')
+    compact.setToolTip('Minimize or restore methodology pane')
+    compact.clicked.connect(toggle_compact)
+    title_layout.insertWidget(title_layout.count() - 1, compact)
+    update_minimum()
+    splitter.handle(1).setToolTip('Drag down to minimize to the title bar; drag up to expand')
     window.methodology_dock = pane
     window.methodology_splitter = splitter
     QTimer.singleShot(0, lambda: orient(Qt.Orientation.Vertical))
