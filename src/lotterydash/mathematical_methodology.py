@@ -46,7 +46,7 @@ def install_methodology_dock(window):
     """Keep a separate, context-sensitive mathematical reference visible."""
     from html import escape
     from PySide6.QtCore import Qt, QTimer
-    from PySide6.QtWidgets import QDockWidget, QMenuBar
+    from PySide6.QtWidgets import QDockWidget, QMenuBar, QWidget, QHBoxLayout, QLabel, QToolButton
     from .magic_ticket_settings import load_settings
     dock = QDockWidget("ƒ(x) Mathematical Methodology", window)
     dock.setObjectName("mathematicalMethodologyDock")
@@ -54,9 +54,33 @@ def install_methodology_dock(window):
                          Qt.DockWidgetArea.BottomDockWidgetArea)
     browser = QTextBrowser(dock)
     browser.setMinimumWidth(240)
+    browser.setMinimumHeight(120)
+    dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
+    # Explicit docking controls avoid accidental floating during vertical resizing.
+    titlebar = QWidget(dock)
+    title_layout = QHBoxLayout(titlebar)
+    title_layout.setContentsMargins(8, 2, 4, 2)
+    title_layout.addWidget(QLabel('ƒ(x) Mathematical Methodology', titlebar))
+    title_layout.addStretch()
+    def move_to(area):
+        window.addDockWidget(area, dock)
+        dock.show()
+        orientation = Qt.Orientation.Vertical if area == Qt.DockWidgetArea.BottomDockWidgetArea else Qt.Orientation.Horizontal
+        window.resizeDocks([dock], [240 if orientation == Qt.Orientation.Vertical else 340], orientation)
+    for label, tip, callback in (
+        ('↕', 'Dock at bottom', lambda: move_to(Qt.DockWidgetArea.BottomDockWidgetArea)),
+        ('↔', 'Dock at right', lambda: move_to(Qt.DockWidgetArea.RightDockWidgetArea)),
+        ('×', 'Hide methodology', dock.hide),
+    ):
+        button = QToolButton(titlebar)
+        button.setText(label)
+        button.setToolTip(tip)
+        button.clicked.connect(callback)
+        title_layout.addWidget(button)
+    dock.setTitleBarWidget(titlebar)
     dock.setWidget(browser)
     window.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, dock)
-    window.resizeDocks([dock], [220], Qt.Orientation.Vertical)
+    QTimer.singleShot(0, lambda: window.resizeDocks([dock], [240], Qt.Orientation.Vertical))
     window.methodology_dock = dock
     bars = window.findChildren(QMenuBar)
     menu = next((a.menu() for bar in bars for a in bar.actions()
