@@ -828,6 +828,8 @@ def main():
     from .device_workspace import DeviceWorkspace
     window.tabs.addTab(DeviceWorkspace(window.tabs), "Printers & scanners")
     install_navigation(window)
+    from .mathematical_methodology import install_methodology_dock
+    install_methodology_dock(window)
     # Custom chrome delegates move and resize to the desktop compositor.
     from PySide6.QtCore import Qt
     window.app_title_bar.show()
