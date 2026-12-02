@@ -199,7 +199,8 @@ class InteractiveHistoricalIntelligenceDialog(
 
         self.calendar = QCalendarWidget()
         self.calendar.setGridVisible(False)
-        self.calendar.setSelectedDate(QDate(filters.as_of.year, filters.month or filters.as_of.month, filters.day or 1))
+        self.calendar.setToolTip("Choose a month and day. The calendar year does not restrict historical results.")
+        self.calendar.setSelectedDate(QDate(2000, filters.month or filters.as_of.month, min(filters.day or 1, monthrange(2000, filters.month or filters.as_of.month)[1])))
         self.calendar.hide()
         calendar_button = QPushButton("Choose month and day from calendar")
         calendar_button.setCheckable(True)
@@ -207,6 +208,7 @@ class InteractiveHistoricalIntelligenceDialog(
         grid.addWidget(calendar_button, 4, 0, 1, 6)
         grid.addWidget(self.calendar, 5, 0, 1, 6)
         self.calendar.clicked.connect(self._calendar_selected)
+        self.calendar.clicked.connect(lambda *_: calendar_button.setChecked(False))
         self.layout().insertWidget(1, self.filter_group)
 
         self._populate_controls(filters)
