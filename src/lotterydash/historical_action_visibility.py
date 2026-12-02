@@ -157,7 +157,7 @@ def install_visible_actions(dialog):
         QSizePolicy.Policy.Expanding,
     )
 
-    scroll.setMinimumHeight(80)
+    scroll.setMinimumHeight(300)
 
     root.setStretch(root.indexOf(scroll), 1)
 
@@ -263,8 +263,8 @@ def install_visible_actions(dialog):
         dialog.setMaximumSize(width, height)
 
         dialog.resize(
-            min(1100, width),
-            min(820, height),
+            min(1250, width),
+            height,
         )
 
     return footer
