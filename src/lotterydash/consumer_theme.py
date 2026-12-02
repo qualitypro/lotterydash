@@ -32,5 +32,10 @@ QWidget#panelRowEven { background: #f1f5f9; }
 QWidget#panelRowOdd { background: white; }
 QDockWidget { font-weight: 600; }
 QToolTip { background: #172033; color: white; border: none; padding: 6px; }
+QFrame#consumerSidebar { background: #ffffff; border-right: 1px solid #e2e8f0; }
+QLabel#navigationHeading { color: #64748b; font-size: 10px; font-weight: 700; padding: 8px; }
+QPushButton#navigationItem { text-align: left; border: none; background: transparent; padding: 8px; }
+QPushButton#navigationItem:hover { background: #f1f5f9; }
+QPushButton#navigationItem:checked { background: #e8efff; color: #1d4ed8; font-weight: 600; }
 QToolButton#windowCloseButton:hover { background: #dc2626; color: white; }
 """
