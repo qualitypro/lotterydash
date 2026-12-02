@@ -2,31 +2,55 @@
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QTextBrowser, QDialogButtonBox
 
 HTML = """<h1>Mathematical Methodology</h1>
-<p>Historical statistics describe past drawings; they do not predict independent future drawings.</p>
-<h2>1. Normal frequency</h2>
-<p>C(c) = ∑<sub>i=1</sub><sup>N</sup> 𝟙(x<sub>i</sub> = c)</p>
-<p>F(c) = C(c) / N</p>
-<p>N is the number of qualifying drawings, x<sub>i</sub> is the observed combination, and the indicator is one for a match, zero otherwise. Each drawing contributes equally.</p>
-<h2>2. Exponential recency weighting</h2>
-<p>a<sub>i</sub> = (t<sub>ref</sub> − t<sub>i</sub>) / 365.2425</p>
-<p>w<sub>i</sub> = 2<sup>−aᵢ/H</sup></p>
-<p>C<sub>w</sub>(c) = ∑<sub>i=1</sub><sup>N</sup> w<sub>i</sub> 𝟙(x<sub>i</sub> = c)</p>
-<p>F<sub>w</sub>(c) = C<sub>w</sub>(c) / ∑<sub>i=1</sub><sup>N</sup> w<sub>i</sub></p>
-<p>H is the half-life in years; t is a date measured in days. The reference date is the selected end date for Magic Ticket. At ages 0, H, 2H and 3H the weights are 1, 0.5, 0.25 and 0.125. Equal weighting uses w = 1.</p>
-<h2>3. Any-order grouping</h2>
-<p>g(c) = sort(c)</p>
-<p>B(g) = ∑<sub>c: g(c)=g</sub> C<sub>w</sub>(c)</p>
-<p>Rank groups by total weighted count, then choose an observed ordering with the highest weighted count within each group. This does not change the generated Straight play into a Box play.</p>
-<h2>4. Positional ranking</h2>
-<p>p<sub>j</sub>(d) = [∑<sub>i</sub> w<sub>i</sub> 𝟙(x<sub>ij</sub> = d)] / ∑<sub>i</sub> w<sub>i</sub></p>
-<p>S(c) = ∏<sub>j=1</sub><sup>3</sup> p<sub>j</sub>(c<sub>j</sub>)</p>
-<p>Rank by the product of historical positional shares. This is an independence-model score, not a calibrated winning probability. It can generate combinations never observed in the sample.</p>
-<h2>5. Effective sample size</h2>
-<p>N<sub>eff</sub> = (∑<sub>i</sub> w<sub>i</sub>)² / ∑<sub>i</sub> w<sub>i</sub>²</p>
-<p>Measures concentration of weights; zero for an empty or zero-weight sample. Equal weighting gives N.</p>
-<h2>6. Fair-draw baseline</h2>
-<p>P(c) = 1 / 10³ = 0.001 = 0.1%</p>
-<p>All exact combinations have equal probability in a fair independent Pick 3 draw. Historical ranking does not establish an advantage.</p>"""
+<p><b>Purpose.</b> LotteryDash summarizes recorded Pick 3 drawings and ranks candidate numbers using explicitly selected statistical rules. These are descriptive statistics, not forecasts. All numerical examples below are illustrative, not live database results.</p>
+<h2>1. Define the historical sample before calculating</h2>
+<p>Let N be the number of qualifying drawings, indexed by i = 1, …, N. Each drawing has a calendar date t<sub>i</sub>, a midday or evening session, and an ordered three-digit outcome x<sub>i</sub> = (x<sub>i1</sub>, x<sub>i2</sub>, x<sub>i3</sub>). Each digit belongs to {0, …, 9}; leading zeros are meaningful. The same date and session must not occur twice in the input.</p>
+<p>Magic Ticket restricts the sample to the inclusive historical start and end dates, selected sessions, and calendar matching rule. Target-date matching uses the target month and day across historical years, not the future target year. Custom matching uses the configured month/day instead; all-dates mode imposes no month/day restriction. The historical cutoff cannot exceed today's date. A February 29 filter only matches recorded leap-day drawings. Missing drawings are not counted as zero-valued outcomes.</p>
+<h2>2. Ordinary frequency consolidation (equal weighting)</h2>
+<p style="font-size:18pt">C(c) = ∑<sub>i=1</sub><sup>N</sup> 𝟙(x<sub>i</sub> = c)</p>
+<p style="font-size:18pt">F(c) = C(c) / N</p>
+<p><b>Definitions:</b> c is the candidate ordered combination, C(c) is its integer occurrence count, F(c) is its dimensionless relative frequency, and 𝟙 is the indicator function: 1 when its condition is true, otherwise 0. The summation symbol ∑ means add the indicated quantity over every qualifying drawing.</p>
+<p><b>Procedure:</b> Compare each historical outcome with c, add one for each exact match, then divide by the total number of qualifying drawings. Every observation has identical influence regardless of age. For an empty sample the engine reports zero shares, not an estimated probability.</p>
+<p><b>Example:</b> Suppose four drawings contain 007, 123, 123, 007. Both combinations have C = 2 and F = 2/4 = 0.5 (50%). This means each appeared in half of this tiny illustrative sample; it does not mean either has a 50% chance in the next draw.</p>
+<h2>3. Age and exponential recency weighting</h2>
+<p style="font-size:18pt">a<sub>i</sub> = (t<sub>ref</sub> − t<sub>i</sub>) / 365.2425</p>
+<p style="font-size:18pt">w<sub>i</sub> = 2<sup>−aᵢ/H</sup></p>
+<p><b>Definitions:</b> t<sub>ref</sub> is the historical cutoff date, not the future drawing target. Date subtraction yields elapsed days; 365.2425 is the average Gregorian year length in days. a<sub>i</sub> is the age in years, H is the user-selected half-life in years (0.1–100), and w<sub>i</sub> is a dimensionless contribution weight.</p>
+<p><b>Procedure:</b> Calculate the elapsed days, convert to years, divide by the half-life, negate the result and raise 2 to that power. The negative exponent causes older observations to contribute less. At age zero the weight is 1. At each additional half-life the weight halves. Equal weighting bypasses this calculation and assigns 1 to every observation.</p>
+<p><b>Example:</b> With H = 10 years, ages 0, 10, 20 and 30 years produce weights 1, 0.5, 0.25 and 0.125 respectively. A 20-year-old drawing contributes one quarter as much as a drawing at the reference date. Smaller H emphasizes recent observations more strongly; larger H makes weights more nearly equal. This is a chosen analytical preference, not evidence that older outcomes are less predictive.</p>
+<h2>4. Weighted count and normalized historical share</h2>
+<p style="font-size:18pt">W = ∑<sub>i=1</sub><sup>N</sup> w<sub>i</sub></p>
+<p style="font-size:18pt">C<sub>w</sub>(c) = ∑<sub>i=1</sub><sup>N</sup> w<sub>i</sub> 𝟙(x<sub>i</sub> = c)</p>
+<p style="font-size:18pt">F<sub>w</sub>(c) = C<sub>w</sub>(c) / W</p>
+<p><b>Definitions:</b> W is total drawing weight, C<sub>w</sub> is the sum of weights of matching drawings (not an integer count), and F<sub>w</sub> is the fraction of all historical weight assigned to c. For W = 0 the engine returns zero shares.</p>
+<p><b>Worked comparison:</b> Assign the four outcomes from section 2 weights 1, 0.5, 0.25, 0.125 in that order. W = 1.875. For 007, C<sub>w</sub> = 1 + 0.125 = 1.125, so F<sub>w</sub> = 60%. For 123, C<sub>w</sub> = 0.5 + 0.25 = 0.75, so F<sub>w</sub> = 40%. Both had identical raw counts, but recency weighting ranks 007 higher. These percentages describe the weighted sample only.</p>
+<p><b>Ranking:</b> Magic Ticket exact mode sorts observed combinations by descending weighted count, then descending raw count, then ascending three-character combination for ties. Normalizing by a common positive W does not change this ordering.</p>
+<h2>5. Any-order (Box grouping) analysis</h2>
+<p style="font-size:18pt">g(c) = sort(c)</p>
+<p style="font-size:18pt">B(g) = ∑<sub>c: g(c)=g</sub> C<sub>w</sub>(c)</p>
+<p><b>Definitions:</b> g is the canonical sorted digit string, sort preserves repeated digits, and B(g) is the combined weighted count of every observed ordering belonging to that group. The subscript under ∑ restricts the sum to combinations with the same sorted digits.</p>
+<p><b>Example:</b> If 123 has weighted count 0.8, 321 has 0.6 and 213 has 0.4, their common group 123 has B = 1.8. A group with three distinct digits has six possible orderings, a double has three, and a triple has one. Group totals are not adjusted for this difference in group size.</p>
+<p><b>Magic Ticket:</b> Rank groups by descending B, then choose an observed ordering with the greatest individual weighted count; ties use ascending combination text. The example selects 123 as the representative ordering. The generated ticket remains a Straight play, not a Box wager.</p>
+<h2>6. Individual digit consolidation</h2>
+<p style="font-size:18pt">D<sub>w</sub>(d) = ∑<sub>i=1</sub><sup>N</sup> ∑<sub>j∈J</sub> w<sub>i</sub> 𝟙(x<sub>ij</sub> = d)</p>
+<p style="font-size:18pt">F<sub>D</sub>(d) = D<sub>w</sub>(d) / (|J| W)</p>
+<p><b>Definitions:</b> d is a digit from 0 through 9, J is the selected set of digit positions, j is a position index, |J| is the number of selected positions, and x<sub>ij</sub> is the digit in position j of drawing i. Each occurrence counts separately, including repeated digits.</p>
+<p><b>Example:</b> With equal weights and all positions selected, drawings 007 and 123 provide six digit occurrences. Zero occurs twice, so its share is 2/6 = 33.33%. The historical digit tool ranks by weighted count, then raw count, then digit label. Its top-three distinct digits are not the same as the top-ranked ordered combination. This pooled calculation is not the positional Magic Ticket strategy.</p>
+<h2>7. Position-specific frequencies and combination score</h2>
+<p style="font-size:18pt">p<sub>j</sub>(d) = [∑<sub>i=1</sub><sup>N</sup> w<sub>i</sub> 𝟙(x<sub>ij</sub> = d)] / W</p>
+<p style="font-size:18pt">S(c) = ∏<sub>j=1</sub><sup>3</sup> p<sub>j</sub>(c<sub>j</sub>)</p>
+<p><b>Definitions:</b> p<sub>j</sub>(d) is the weighted relative frequency of digit d at exactly position j. c<sub>j</sub> is the candidate's digit at that position. The product symbol ∏ means multiply the three position-specific shares. S(c) is a dimensionless independence-model ranking score.</p>
+<p><b>Procedure:</b> Build three separate frequency distributions, one for each position. Evaluate all 1,000 ordered combinations, excluding those with any zero positional share. Multiply the three shares and rank descending by the product, breaking ties by ascending combination text.</p>
+<p><b>Example:</b> If p<sub>1</sub>(0) = 0.20, p<sub>2</sub>(0) = 0.15 and p<sub>3</sub>(7) = 0.10, then S(007) = 0.20 × 0.15 × 0.10 = 0.003. This score combines marginal frequencies, not the actual observed joint frequency of 007. A combination may receive a positive score even if it never appeared in the sample. The multiplication assumes positional independence for modeling purposes; it is not a calibrated winning probability.</p>
+<h2>8. Effective sample size</h2>
+<p style="font-size:18pt">N<sub>eff</sub> = (∑<sub>i=1</sub><sup>N</sup> w<sub>i</sub>)² / ∑<sub>i=1</sub><sup>N</sup> w<sub>i</sub>²</p>
+<p><b>Definitions:</b> N<sub>eff</sub> measures the concentration of drawing weights in equivalent equally weighted observations. Square the total weight and divide by the sum of individual squared weights. The implementation scales weights by their maximum before squaring for numerical stability; this leaves the ratio unchanged.</p>
+<p><b>Example:</b> For weights 1, 0.5, 0.25 and 0.125, the numerator is 3.515625 and denominator is 1.328125, giving N<sub>eff</sub> ≈ 2.65 rather than N = 4. Equal positive weights yield N<sub>eff</sub> = N; empty or zero-weight samples yield zero. This diagnostic does not measure predictive accuracy and is not used directly to rank Magic Ticket candidates.</p>
+<h2>9. Ticket construction and fair-draw baseline</h2>
+<p>Magic Ticket processes panels A–E in order, using each panel's selected historical session filter or the configured session override. It selects the highest remaining ranked candidate; when uniqueness is enabled, previously selected exact numbers are excluded, and Box ranking additionally excludes previously selected groups. This is sequential greedy selection, not global optimization. The generated plays are Straight with the configured wager and existing draw selections. If insufficient eligible candidates exist, generation reports an error before replacing the ticket.</p>
+<p style="font-size:18pt">P(c) = 1 / 10³ = 0.001 = 0.1%</p>
+<p>Under the fair independent uniform Pick 3 model, each of the 1,000 ordered combinations has the same probability per drawing. Historical frequency, recency weights, grouping and positional scores do not change this baseline. A high historical rank is not evidence of improved future odds. No significance test, confidence interval, or out-of-sample predictive validation is performed by these ranking methods.</p>
+<p><b>Implementation reference:</b> historical_intelligence.py (filtering, weights, frequency aggregation, effective sample size); magic_ticket.py (candidate ranking and panel selection).</p>"""
 
 def show_methodology(parent):
     dialog = QDialog(parent)
