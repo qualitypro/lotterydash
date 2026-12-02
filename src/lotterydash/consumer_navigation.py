@@ -5,7 +5,7 @@ Keep tab indices and lifecycle callbacks intact.
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QButtonGroup,
-    QStyle, QFrame,
+    QStyle, QFrame, QScrollArea, QSizePolicy,
 )
 
 
@@ -13,6 +13,28 @@ def install_navigation(window):
     tabs = window.tabs
     if hasattr(window, "_consumer_navigation"):
         return
+    # Preserve the editor object and all existing lifecycle connections.
+    # A scroll container prevents its wide panel rows from setting the
+    # minimum width of the entire desktop window.
+    editor = tabs.widget(0)
+    if editor is window.panel_editor:
+        label = tabs.tabText(0)
+        enabled = tabs.isTabEnabled(0)
+        current = tabs.currentIndex()
+        tabs.blockSignals(True)
+        try:
+            tabs.removeTab(0)
+            viewport = QScrollArea(tabs)
+            viewport.setWidgetResizable(True)
+            viewport.setFrameShape(QFrame.Shape.NoFrame)
+            viewport.setMinimumSize(0, 0)
+            viewport.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+            viewport.setWidget(editor)
+            tabs.insertTab(0, viewport, label)
+            tabs.setTabEnabled(0, enabled)
+            tabs.setCurrentIndex(current)
+        finally:
+            tabs.blockSignals(False)
     parent = tabs.parentWidget()
     layout = parent.layout()
     layout.removeWidget(tabs)
@@ -98,3 +120,5 @@ def install_navigation(window):
     tabs.currentChanged.connect(sync)
     window.game_selector.currentIndexChanged.connect(lambda *_: sync(tabs.currentIndex()))
     sync(tabs.currentIndex())
+    if window.screen() and window.screen().availableGeometry().width() < 1500:
+        toggle()
