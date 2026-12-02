@@ -43,6 +43,7 @@ def install_navigation(window):
         ("Playslip", "Playslip preview", QStyle.StandardPixmap.SP_FileIcon),
         ("Mapping Studio", "Mapping studio", QStyle.StandardPixmap.SP_FileDialogContentsView),
         ("Print / Proof", "Print & proof", QStyle.StandardPixmap.SP_DialogSaveButton),
+        ("Printers & scanners", "Printers & scanners", QStyle.StandardPixmap.SP_ComputerIcon),
         ("Settings", "Project settings", QStyle.StandardPixmap.SP_FileDialogInfoView),
         ("Element Guide", "Help & guide", QStyle.StandardPixmap.SP_DialogHelpButton),
     )
@@ -50,7 +51,7 @@ def install_navigation(window):
         index = next((i for i in range(tabs.count()) if tabs.tabText(i) == source), -1)
         if index < 0:
             continue
-        if source == "Settings":
+        if source == "Printers & scanners":
             column.addSpacing(18)
             section = QLabel("CONFIGURATION")
             section.setObjectName("navigationHeading")
