@@ -4,7 +4,7 @@ from datetime import date
 from .magic_ticket_settings import configure, load_settings
 from .historical_intelligence_details import IntelligenceSnapshot
 from dataclasses import replace
-from PySide6.QtCore import Qt, QDate
+from PySide6.QtCore import Qt, QDate, QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton, QDateEdit, QHBoxLayout, QLabel
 from .historical_intelligence import WeightingMode
 
@@ -40,6 +40,8 @@ def install_magic_ticket(editor, provider, icon):
     from .historical_wand_integration import default_filters
     button = QPushButton("Magic Ticket", editor)
     button.setIcon(icon)
+    button.setCheckable(True)
+    button.setToolTip("Enable automatic Magic Ticket generation when the target date changes.")
     button.setToolTip("Fill five panels with distinct historically ranked numbers. Not a prediction.")
     heading = editor.layout().itemAt(0).layout()
     index = heading.indexOf(editor.full_slip_randomizer)
@@ -50,7 +52,12 @@ def install_magic_ticket(editor, provider, icon):
     settings_button = QPushButton('⚙', editor)
     settings_button.setAccessibleName('Magic Ticket Settings')
     settings_button.setToolTip('Magic Ticket Settings')
-    settings_button.clicked.connect(lambda: configure(editor))
+    def edit_settings():
+        before = load_settings()
+        configure(editor)
+        if button.isChecked() and before != load_settings():
+            schedule()
+    settings_button.clicked.connect(edit_settings)
     heading.insertWidget(index + 2, settings_button)
 
     date_row = QHBoxLayout()
@@ -61,11 +68,27 @@ def install_magic_ticket(editor, provider, icon):
     target_date.setMinimumDate(QDate.currentDate())
     target_date.setToolTip('Select the intended drawing date for historical calendar matching. Does not schedule a purchase.')
     date_row.addWidget(target_date)
-    date_row.addStretch()
+    status = QLabel('Manual mode', editor)
+    status.setWordWrap(True)
+    date_row.addWidget(status, 1)
     editor.layout().insertLayout(1, date_row)
     editor.magic_ticket_target_date = target_date
 
+    timer = QTimer(editor)
+    timer.setSingleShot(True)
+    timer.setInterval(200)
+    def schedule(*_):
+        if button.isChecked():
+            status.setText('Magic Ticket active — updating…')
+            timer.start()
     def generate():
+        if not button.isChecked() or not editor.isEnabled():
+            return
+        try:
+            generate_ticket()
+        except Exception as error:
+            status.setText('Magic Ticket unavailable — previous numbers retained if generation failed before application: ' + str(error))
+    def generate_ticket():
         panels = tuple(editor.panels)
         options = load_settings()
         target_date.setMinimumDate(QDate.currentDate())
@@ -73,7 +96,7 @@ def install_magic_ticket(editor, provider, icon):
         start = date.fromisoformat(options["start"])
         end = min(date.today(), date.fromisoformat(options["end"])) if options["end"] else date.today()
         if start > end:
-            QMessageBox.warning(editor, "Magic Ticket unavailable", "Historical start date is after the available research cutoff.")
+            status.setText("Magic Ticket unavailable — invalid historical date range; previous numbers retained.")
             return
         global_options = editor.global_options()
         wager = options["wager"]
@@ -101,19 +124,10 @@ def install_magic_ticket(editor, provider, icon):
                 if min(p.play_type.findData("straight"), p.amount.findData(wager), p.draw.findData(draw)) < 0:
                     raise ValueError("Unsupported ticket configuration")
         except Exception as error:
-            QMessageBox.warning(editor, "Magic Ticket unavailable", str(error))
+            status.setText("Magic Ticket unavailable — previous numbers retained: " + str(error))
             return
         finally:
             QApplication.restoreOverrideCursor()
-        answer = QMessageBox.question(editor, "Magic Ticket",
-            f"Replace all five panels with historically ranked combinations for {target:%B %d, %Y}?\n\n"
-            + "\n".join(f"{p.letter}: {n}" for p, n in zip(panels, candidates))
-            + f"\n\nStraight, ${wager} per panel, existing draw selections. " + ("Preserve global options. " if options["preserve"] else "Reset global options. ") + 
-            "Historical frequency does not improve drawing odds. No printing or purchase.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No)
-        if answer != QMessageBox.StandardButton.Yes:
-            return
         editor.clear_all()
         for p, n, draw in zip(panels, candidates, draws):
             p.enabled.setChecked(True)
@@ -126,5 +140,15 @@ def install_magic_ticket(editor, provider, icon):
         if options['preserve']:
             editor.set_global_options(global_options)
         editor._changed()
+        status.setText(f'Magic Ticket active — {target:%b %d, %Y}; historical ranking, not prediction.')
 
-    button.clicked.connect(generate)
+    def toggle(active):
+        button.setText('Magic Ticket: ON' if active else 'Magic Ticket')
+        if active:
+            schedule()
+        else:
+            timer.stop()
+            status.setText('Manual mode')
+    button.toggled.connect(toggle)
+    target_date.dateChanged.connect(schedule)
+    timer.timeout.connect(generate)
