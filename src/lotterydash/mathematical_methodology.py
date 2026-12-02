@@ -48,7 +48,7 @@ def install_methodology_dock(window):
     from PySide6.QtCore import Qt, QTimer
     from PySide6.QtWidgets import QMenuBar, QWidget, QHBoxLayout, QLabel, QToolButton, QSizePolicy
     from .magic_ticket_settings import load_settings
-    from PySide6.QtWidgets import QSplitter
+    from PySide6.QtWidgets import QSplitter, QScrollArea
     from PySide6.QtGui import QAction
     central = window.takeCentralWidget()
     splitter = QSplitter(Qt.Orientation.Vertical, window)
@@ -68,8 +68,18 @@ def install_methodology_dock(window):
     browser.setMinimumHeight(100)
     browser.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
     layout.addWidget(browser, 1)
-    splitter.addWidget(central)
+    # The central layout's minimum size must not consume the splitter range.
+    workspace = QScrollArea(splitter)
+    workspace.setObjectName('methodologyWorkspaceViewport')
+    workspace.setWidgetResizable(True)
+    workspace.setFrameShape(QScrollArea.Shape.NoFrame)
+    workspace.setMinimumSize(160, 180)
+    workspace.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+    workspace.setWidget(central)
+    splitter.insertWidget(0, workspace)
     splitter.addWidget(pane)
+    splitter.setOpaqueResize(True)
+    splitter.handle(1).setToolTip('Drag to resize the mathematical methodology pane')
     splitter.setCollapsible(0, False)
     splitter.setCollapsible(1, False)
     splitter.setStretchFactor(0, 1)
