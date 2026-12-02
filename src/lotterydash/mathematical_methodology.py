@@ -40,3 +40,67 @@ def show_methodology(parent):
     buttons.rejected.connect(dialog.reject)
     layout.addWidget(buttons)
     dialog.exec()
+
+
+def install_methodology_dock(window):
+    """Keep a separate, context-sensitive mathematical reference visible."""
+    from html import escape
+    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtWidgets import QDockWidget, QMenuBar
+    from .magic_ticket_settings import load_settings
+    dock = QDockWidget("ƒ(x) Mathematical Methodology", window)
+    dock.setObjectName("mathematicalMethodologyDock")
+    dock.setAllowedAreas(Qt.DockWidgetArea.RightDockWidgetArea |
+                         Qt.DockWidgetArea.BottomDockWidgetArea)
+    browser = QTextBrowser(dock)
+    browser.setMinimumWidth(240)
+    dock.setWidget(browser)
+    window.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, dock)
+    window.resizeDocks([dock], [220], Qt.Orientation.Vertical)
+    window.methodology_dock = dock
+    bars = window.findChildren(QMenuBar)
+    menu = next((a.menu() for bar in bars for a in bar.actions()
+                 if a.menu() and a.text().replace("&", "") == "View"), None)
+    if menu is None:
+        menu = (bars[0] if bars else window.menuBar()).addMenu("View")
+    menu.addAction(dock.toggleViewAction())
+    last = None
+    def refresh(*_):
+        nonlocal last
+        index = window.tabs.currentIndex()
+        project = getattr(window, "project", None)
+        options = load_settings() if index == 0 and project else {}
+        key = (index, bool(project), tuple(sorted(options.items())))
+        if key == last:
+            return
+        last = key
+        title = escape(window.tabs.tabText(index))
+        if index == 0 and project and project.get("game") == "pick3":
+            strategy = options["ranking"]
+            weighting = options["weighting"]
+            equation = {
+                "exact": "C<sub>w</sub>(c) = ∑ w<sub>i</sub> 𝟙(x<sub>i</sub> = c)",
+                "box": "B(g) = ∑<sub>c: sort(c)=g</sub> C<sub>w</sub>(c)",
+                "position": "S(c) = ∏<sub>j=1</sub><sup>3</sup> p<sub>j</sub>(c<sub>j</sub>)",
+            }[strategy]
+            weight = ("w<sub>i</sub> = 1" if weighting == "unweighted" else
+                      f"w<sub>i</sub> = 2<sup>−aᵢ/{options['half_life']:g}</sup>")
+            browser.setHtml(f"<h2>{title} — Magic Ticket</h2>"
+                            f"<p><b>Configured ranking:</b> {escape(strategy)}</p>"
+                            f"<p style='font-size:18pt'>{equation}</p>"
+                            f"<p style='font-size:18pt'>{weight}</p>"
+                            f"<p>Historical range: {escape(options['start'])} to "
+                            f"{escape(options['end'] or 'today')}; "
+                            f"calendar: {escape(options['calendar'])}; "
+                            f"session: {escape(options['session'])}.</p>"
+                            "<p>Configured equations, not a report of a completed calculation.</p>" + HTML)
+        else:
+            browser.setHtml(f"<h2>{title}</h2><p>No verified mathematical methodology "
+                            "is registered for this workspace yet.</p>")
+    window.tabs.currentChanged.connect(refresh)
+    timer = QTimer(dock)
+    timer.setInterval(500)
+    timer.timeout.connect(refresh)
+    timer.start()
+    refresh()
+    return dock
