@@ -822,6 +822,8 @@ def main():
     window = MainWindow()
     from .consumer_workspace import install_consumer_workspace
     install_consumer_workspace(window)
+    from .consumer_navigation import install_navigation
+    install_navigation(window)
     window.show()
     return app.exec()
 
