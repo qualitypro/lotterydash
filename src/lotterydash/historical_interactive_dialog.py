@@ -7,11 +7,12 @@ Historical statistics are descriptive, not predictive.
 from calendar import month_name, monthrange
 from dataclasses import replace
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal, Slot
+from PySide6.QtCore import QDate, QObject, QRunnable, QThreadPool, QTimer, Signal, Slot
 from .reactive_requests import LatestRequest
 
 from PySide6.QtWidgets import (
     QComboBox,
+    QCalendarWidget,
     QDoubleSpinBox,
     QGridLayout,
     QGroupBox,
@@ -105,7 +106,7 @@ class InteractiveHistoricalIntelligenceDialog(
 
         self.resize(1050, 900)
 
-        self.filter_group = QGroupBox("Historical filters")
+        self.filter_group = QGroupBox("Explore past drawings")
         grid = QGridLayout(self.filter_group)
 
         self.month = QComboBox()
@@ -196,6 +197,16 @@ class InteractiveHistoricalIntelligenceDialog(
 
         grid.addWidget(self.filter_feedback, 3, 0, 1, 6)
 
+        self.calendar = QCalendarWidget()
+        self.calendar.setGridVisible(False)
+        self.calendar.setSelectedDate(QDate(filters.as_of.year, filters.month or filters.as_of.month, filters.day or 1))
+        self.calendar.hide()
+        calendar_button = QPushButton("Choose month and day from calendar")
+        calendar_button.setCheckable(True)
+        calendar_button.toggled.connect(self.calendar.setVisible)
+        grid.addWidget(calendar_button, 4, 0, 1, 6)
+        grid.addWidget(self.calendar, 5, 0, 1, 6)
+        self.calendar.clicked.connect(self._calendar_selected)
         self.layout().insertWidget(1, self.filter_group)
 
         self._populate_controls(filters)
@@ -253,6 +264,15 @@ class InteractiveHistoricalIntelligenceDialog(
             install_visible_actions,
         )
         install_visible_actions(self)
+
+    def _calendar_selected(self, selected):
+        self._loading = True
+        try:
+            self._select(self.month, selected.month())
+            self._populate_days(selected.day())
+        finally:
+            self._loading = False
+        self._mark_pending()
 
     def _load_snapshot(self, filters):
         snapshot = self.snapshot_provider(filters)
