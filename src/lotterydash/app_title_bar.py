@@ -102,6 +102,12 @@ class AppTitleBar(QWidget):
         self.close_button.setObjectName("windowCloseButton")
         layout.addWidget(self.window_controls, 0, Qt.AlignmentFlag.AlignRight)
         self._drag_position = None
+        window.installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        if watched is self.host and event.type() == QEvent.Type.WindowStateChange:
+            self.refresh_state()
+        return False
 
     def _button(self, symbol, tooltip, callback):
         button = QToolButton(self)
@@ -114,7 +120,7 @@ class AppTitleBar(QWidget):
         return button
 
     def toggle_maximize(self):
-        if self.host.isMaximized():
+        if self.host.isMaximized() or self.host.isFullScreen():
             self.host.showNormal()
         else:
             self.host.showMaximized()
