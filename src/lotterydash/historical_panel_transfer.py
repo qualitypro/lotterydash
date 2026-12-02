@@ -134,7 +134,8 @@ class HistoricalPanelTransfer:
 
         return None
 
-    def transfer(self, digits):
+    def transfer(self, digits, *, is_current=None):
+        """Apply digits only while the caller's research remains current."""
         if not valid_digits(digits):
             return self._result(
                 TransferStatus.INVALID,
@@ -184,6 +185,12 @@ class HistoricalPanelTransfer:
         if error:
             return self._result(
                 TransferStatus.BLOCKED, digits, error
+            )
+
+        if is_current is not None and not is_current():
+            return self._result(
+                TransferStatus.STALE, digits,
+                "Historical selection changed during confirmation.",
             )
 
         # Reuse the accepted editor notification mechanism.
