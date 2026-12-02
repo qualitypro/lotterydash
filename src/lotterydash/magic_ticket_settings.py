@@ -2,7 +2,7 @@
 from datetime import date
 from PySide6.QtCore import QDate, QSettings
 from PySide6.QtWidgets import (QDialog, QFormLayout, QComboBox, QDateEdit,
-    QDoubleSpinBox, QCheckBox, QDialogButtonBox, QLabel, QMessageBox)
+    QDoubleSpinBox, QCheckBox, QDialogButtonBox, QLabel, QMessageBox, QPushButton)
 
 DEFAULTS = dict(start="1988-01-01", end="", calendar="today", month=1, day=1,
                 session="panel", weighting="recency", half_life=10.0,
@@ -54,6 +54,10 @@ def configure(parent):
     note=QLabel("Historical rankings are descriptive, not predictions. All five panels use Straight plays and retain their draw selections.")
     note.setWordWrap(True)
     form.addRow(note)
+    from .mathematical_methodology import show_methodology
+    methodology = QPushButton("ƒ(x)  Mathematical Methodology", dialog)
+    methodology.clicked.connect(lambda: show_methodology(dialog))
+    form.addRow(methodology)
     buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Save|QDialogButtonBox.StandardButton.Cancel)
     form.addRow(buttons)
     def save():
