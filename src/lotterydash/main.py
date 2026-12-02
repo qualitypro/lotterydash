@@ -173,7 +173,9 @@ class MainWindow(LegacyMainWindow):
         from PySide6.QtWidgets import QTabWidget, QGroupBox
         super().__init__()
         from PySide6.QtCore import Qt
-        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowTitleHint |
+                            Qt.WindowType.WindowSystemMenuHint | Qt.WindowType.WindowMinMaxButtonsHint |
+                            Qt.WindowType.WindowCloseButtonHint)
         from .projects import GAMES, GAME_GROUPS
         self.setWindowTitle("LotteryDash | Project Workspace")
         self.resize(1050, 740)
@@ -185,9 +187,9 @@ class MainWindow(LegacyMainWindow):
         outer = QVBoxLayout(container)
         outer.setContentsMargins(5, 3, 5, 3)
         outer.setSpacing(2)
-        from .app_title_bar import AppTitleBar, WindowEdgeController
+        from .app_title_bar import AppTitleBar
         self.app_title_bar = AppTitleBar(self)
-        self.window_edge_controller = WindowEdgeController(self)
+        self.app_title_bar.hide()
         from PySide6.QtWidgets import QFrame
         chrome = QFrame(container)
         chrome.setObjectName("applicationChrome")
@@ -832,7 +834,34 @@ def main():
     window.app_title_bar.hide()
     window.context_label.hide()
     window.setWindowTitle("LotteryDash")
-    window.show()
+    from PySide6.QtCore import QSettings, QTimer
+    from PySide6.QtGui import QAction, QKeySequence
+    settings = QSettings("LotteryDash", "LotteryDash")
+    geometry = settings.value("desktop/windowGeometry")
+    restored = bool(geometry and window.restoreGeometry(geometry))
+    def toggle_fullscreen():
+        if window.isFullScreen():
+            window.showMaximized()
+        else:
+            window.showFullScreen()
+    def window_action(label, shortcut, callback):
+        action = QAction(label, window)
+        if shortcut:
+            action.setShortcut(QKeySequence(shortcut))
+        action.triggered.connect(callback)
+        window.addAction(action)
+        return action
+    menu = window.menuBar().addMenu("Window")
+    menu.addAction(window_action("Maximize", "", window.showMaximized))
+    menu.addAction(window_action("Restore window", "", window.showNormal))
+    menu.addAction(window_action("Minimize", "", window.showMinimized))
+    menu.addAction(window_action("Toggle full screen", "F11", toggle_fullscreen))
+    app.aboutToQuit.connect(lambda: settings.setValue("desktop/windowGeometry", window.saveGeometry()))
+    if restored:
+        window.show()
+    else:
+        window.showMaximized()
+    QTimer.singleShot(0, window.live_playslip_preview.view.fit_all)
     return app.exec()
 
 
