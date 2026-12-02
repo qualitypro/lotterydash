@@ -2,7 +2,7 @@
 
 Keep tab indices and lifecycle callbacks intact.
 """
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QButtonGroup,
     QStyle, QFrame, QScrollArea, QSizePolicy,
@@ -122,5 +122,9 @@ def install_navigation(window):
     tabs.currentChanged.connect(sync)
     window.game_selector.currentIndexChanged.connect(lambda *_: sync(tabs.currentIndex()))
     sync(tabs.currentIndex())
+    timer = QTimer(shell)
+    timer.setInterval(150)
+    timer.timeout.connect(lambda: sync(tabs.currentIndex()))
+    timer.start()
     if window.screen() and window.screen().availableGeometry().width() < 1500:
         toggle()
