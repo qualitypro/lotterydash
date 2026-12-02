@@ -28,6 +28,11 @@ class FitView(QGraphicsView):
         if self._fit:
             self.fit_all()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._fit:
+            QTimer.singleShot(0, self.fit_all)
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self._fit:
@@ -239,6 +244,7 @@ class PreviewPanel(QWidget):
         self._image = None
         self._points = None
         self._scan_path = None
+        self._project_key = None
         self.refresh()
 
     def schedule(self, *_):
@@ -254,7 +260,7 @@ class PreviewPanel(QWidget):
         root = Path(__file__).resolve().parents[2]
         project = getattr(self.host_window, 'project', None) or {}
         specified = project.get('scan')
-        if specified and Path(specified).is_file():
+        if specified:
             return Path(specified)
         return root / 'images' / 'pick3-playslip.png'
 
@@ -292,6 +298,20 @@ class PreviewPanel(QWidget):
 
     def refresh(self):
         try:
+            project = getattr(self.host_window, 'project', None)
+            key = (id(project), str((project or {}).get('scan')), str((project or {}).get('mapping')))
+            if key != self._project_key:
+                self._project_key = key
+                self._scan_path = None
+                self._points = None
+                self._image = None
+                self.scene.clear()
+                self.view._ticket_rect = None
+                self.view._fit = True
+            if not project:
+                self.scene.clear()
+                self.note.setText('Select a project to preview its playslip.')
+                return
             path = self._source()
             if not path.is_file():
                 raise FileNotFoundError(f'Playslip scan missing: {path}')
@@ -336,6 +356,8 @@ class PreviewPanel(QWidget):
             self.view.set_ticket_rect(QRectF(0, 0, width, height))
             self.note.setText(f'{len(fields)} selected marks · Live · Double-click to enlarge')
         except Exception as exc:
+            self.scene.clear()
+            self.view._ticket_rect = None
             self.note.setText('Preview unavailable: ' + str(exc))
 
     def open_large(self):
@@ -438,7 +460,13 @@ def install(window):
     dock.setWidget(panel)
     window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
     dock.setMinimumWidth(220)
-    dock.resize(280, 620)
+    dock.resize(320, 620)
+    def fit_visible(visible):
+        if visible:
+            panel.schedule()
+            QTimer.singleShot(0, panel.view.fit_all)
+    dock.visibilityChanged.connect(fit_visible)
+    QTimer.singleShot(0, lambda: window.resizeDocks([dock], [320], Qt.Orientation.Horizontal))
     window.live_playslip_preview = panel
     window.live_playslip_dock = dock
     editor = window.panel_editor
