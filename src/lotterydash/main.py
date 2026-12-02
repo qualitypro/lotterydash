@@ -869,6 +869,8 @@ def main():
     from .help_tooltips import install_help
     app._lotterydash_help = install_help(app)
     window = MainWindow()
+    from .consumer_workspace import install_consumer_workspace
+    install_consumer_workspace(window)
     window.show()
     return app.exec()
 
