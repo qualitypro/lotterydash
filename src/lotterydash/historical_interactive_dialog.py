@@ -268,8 +268,10 @@ class InteractiveHistoricalIntelligenceDialog(
         self._refresh_timer.timeout.connect(self.apply_filters)
         self.finished.connect(self._stop_refresh)
         self.apply_button.setText("Retry refresh")
+        self._jobs = {}
         self._initial_load = True
         self._set_research_ready(False)
+        self.status_label.setText("Loading historical drawings…")
         self.filter_feedback.setText("Loading historical drawings…")
         self._refresh_timer.start()
 
@@ -422,6 +424,10 @@ class InteractiveHistoricalIntelligenceDialog(
         self._refresh_timer.stop()
         pending = self._initial_load or self.selected_filters() != self.snapshot.filters
         self._set_research_ready(not pending)
+        if not pending:
+            self.combination_action.refresh()
+            self.digit_action.refresh()
+        self.status_label.setText("Updating historical research…" if pending else "Historical research ready.")
         self.apply_button.hide()
         self.filter_feedback.setText(
             "Updating historical research…" if pending
@@ -443,17 +449,22 @@ class InteractiveHistoricalIntelligenceDialog(
         self.apply_button.hide()
         self.filter_feedback.setText("Updating historical research…")
         job = _ResearchJob(token, self.snapshot_provider)
+        self._jobs[token.generation] = job
         job.signals.completed.connect(self._research_completed)
         QThreadPool.globalInstance().start(job)
         return True
 
     @Slot(object, object, object)
     def _research_completed(self, token, snapshot, error):
+        self._jobs.pop(token.generation, None)
         if not self._requests.finish(token):
             return
         if token.key != self.selected_filters():
             return
         if error is not None:
+            import logging
+            logging.getLogger(__name__).error("Historical query failed: %s", error)
+            self.status_label.setText(f"Historical data unavailable: {error}")
             self.filter_feedback.setText("Unable to refresh historical data. Please retry.")
             self.apply_button.setEnabled(True)
             self.apply_button.show()
