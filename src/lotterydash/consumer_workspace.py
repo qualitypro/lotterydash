@@ -112,9 +112,21 @@ def install_consumer_workspace(window):
             marker.setText("✓" if done else "○")
             control.setText("Review" if done else "Set up")
             control.setEnabled(bool(project))
-        play.setEnabled(window.tabs.isTabEnabled(0))
-        preview.setEnabled(bool(project) and window.tabs.isTabEnabled(0))
-        proof.setEnabled(bool(project) and window.tabs.isTabEnabled(0))
+        active = bool(project)
+        supported = active and project.get("game") == "pick3"
+        # Project-dependent pages retain their original indices.
+        if not active and window.tabs.currentIndex() in (0, 1, 2, 3, 4):
+            window.tabs.setCurrentWidget(page)
+        for tab_index, enabled in ((0, supported), (1, active),
+                                   (2, active), (3, active), (4, active)):
+            if window.tabs.isTabEnabled(tab_index) != enabled:
+                window.tabs.setTabEnabled(tab_index, enabled)
+        play.setEnabled(supported)
+        preview.setEnabled(active)
+        proof.setEnabled(active)
+        readiness.setVisible(active)
+        if not active:
+            details.setChecked(False)
         if not project:
             next_action.setText("Start by creating a project or opening one you already have.")
         elif not values[1]:
@@ -136,7 +148,7 @@ def install_consumer_workspace(window):
     def update_preview(index):
         # Only show the live ticket beside ticket-related workspaces.
         for dock in preview_docks:
-            dock.setVisible(index in (0, 1, 3))
+            dock.setVisible(bool(window.project) and index in (0, 1, 3))
 
     window.tabs.currentChanged.connect(update_preview)
     window.tabs.setCurrentWidget(page)
