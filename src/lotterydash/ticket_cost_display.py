@@ -123,7 +123,7 @@ class TicketCostDisplay(QFrame):
         layout.setSpacing(2)
 
         self.question = QLabel(
-            "How much will it cost to play this ticket?"
+            "Estimated ticket cost"
         )
         self.question.setObjectName("ticketCostQuestion")
         layout.addWidget(self.question)
@@ -143,7 +143,7 @@ class TicketCostDisplay(QFrame):
         row.addWidget(self.amount)
         row.addStretch()
 
-        self.details = QPushButton("Breakdown")
+        self.details = QPushButton("Cost details")
         self.details.setObjectName("subtleButton")
         self.details.setToolTip(
             "Show the individual ticket cost calculations"
@@ -203,9 +203,9 @@ class TicketCostDisplay(QFrame):
         elif not result.exact:
             status = "Provisional purchase estimate"
         elif result.total == 0:
-            status = "No payable selections"
+            status = "Choose numbers to see your cost"
         else:
-            status = "Calculated purchase cost"
+            status = "Estimated retailer price"
 
         self.status.setText(status)
 
