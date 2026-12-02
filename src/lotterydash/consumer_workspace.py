@@ -72,20 +72,34 @@ def install_consumer_workspace(window):
         control = button("Open", callback, row)
         controls.append((marker, control))
         setup.addLayout(row)
-    layout.addWidget(card)
     shortcuts = QHBoxLayout()
     play = button("Prepare numbers", lambda: window.tabs.setCurrentIndex(0), shortcuts, True)
     button("Preview playslip", lambda: window.tabs.setCurrentIndex(1), shortcuts)
     button("Print / proof", lambda: window.tabs.setCurrentIndex(3), shortcuts)
     shortcuts.addStretch()
     layout.addLayout(shortcuts)
+    next_action = QLabel()
+    next_action.setWordWrap(True)
+    layout.addWidget(next_action)
+    details = QPushButton("Show setup details")
+    details.setCheckable(True)
+    details.toggled.connect(card.setVisible)
+    details.toggled.connect(lambda checked: details.setText(
+        "Hide setup details" if checked else "Show setup details"))
+    layout.addWidget(details, alignment=Qt.AlignmentFlag.AlignLeft)
+    layout.addWidget(card)
+    card.hide()
     layout.addStretch()
     index = window.tabs.addTab(page, "Overview")
     readiness = QPushButton()
     readiness.setObjectName("setupShortcut")
     readiness.setToolTip("Setup metadata only; printer alignment is not certified.")
     window.centralWidget().layout().insertWidget(1, readiness)
-    readiness.clicked.connect(lambda: window.tabs.setCurrentWidget(page))
+    def review_setup():
+        window.tabs.setCurrentWidget(page)
+        details.setChecked(True)
+
+    readiness.clicked.connect(review_setup)
 
     def refresh():
         project = window.project
@@ -99,6 +113,14 @@ def install_consumer_workspace(window):
             control.setText("Review" if done else "Set up")
             control.setEnabled(bool(project))
         play.setEnabled(window.tabs.isTabEnabled(0))
+        if not project:
+            next_action.setText("Start by creating a project or opening one you already have.")
+        elif not values[1]:
+            next_action.setText("You can prepare numbers now. To print on a real playslip, import its scan in setup.")
+        elif not all(values):
+            next_action.setText("Prepare your numbers while you finish setting up your playslip.")
+        else:
+            next_action.setText("Your playslip setup is recorded. Prepare numbers and review a proof before printing.")
 
     timer = QTimer(page)
     timer.setInterval(250)
