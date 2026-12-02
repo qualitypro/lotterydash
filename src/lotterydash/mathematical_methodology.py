@@ -48,93 +48,61 @@ def install_methodology_dock(window):
     from PySide6.QtCore import Qt, QTimer
     from PySide6.QtWidgets import QDockWidget, QMenuBar, QWidget, QHBoxLayout, QLabel, QToolButton, QSizePolicy
     from .magic_ticket_settings import load_settings
-    dock = QDockWidget("ƒ(x) Mathematical Methodology", window)
-    dock.setObjectName("mathematicalMethodologyDock")
-    dock.setAllowedAreas(Qt.DockWidgetArea.RightDockWidgetArea |
-                         Qt.DockWidgetArea.BottomDockWidgetArea)
-    browser = QTextBrowser(dock)
-    browser.setMinimumWidth(240)
-    browser.setMinimumHeight(120)
-    browser.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-    window.setStyleSheet(window.styleSheet() + '''
-        QMainWindow::separator { background: #40516a; width: 9px; height: 9px; }
-        QMainWindow::separator:hover { background: #80b5ff; }
-    ''')
-    dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
-    # Explicit docking controls avoid accidental floating during vertical resizing.
-    titlebar = QWidget(dock)
-    title_layout = QHBoxLayout(titlebar)
-    title_layout.setContentsMargins(8, 2, 4, 2)
-    title_layout.addWidget(QLabel('ƒ(x) Mathematical Methodology', titlebar))
+    from PySide6.QtWidgets import QSplitter
+    from PySide6.QtGui import QAction
+    central = window.takeCentralWidget()
+    splitter = QSplitter(Qt.Orientation.Vertical, window)
+    splitter.setObjectName("methodologySplitter")
+    splitter.setChildrenCollapsible(False)
+    splitter.setHandleWidth(10)
+    splitter.setStyleSheet("QSplitter#methodologySplitter::handle { background: #40516a; } QSplitter#methodologySplitter::handle:hover { background: #80b5ff; }")
+    pane = QWidget(splitter)
+    pane.setMinimumSize(240, 150)
+    layout = QVBoxLayout(pane)
+    layout.setContentsMargins(4, 2, 4, 4)
+    title_layout = QHBoxLayout()
+    title_layout.addWidget(QLabel("ƒ(x) Mathematical Methodology", pane))
     title_layout.addStretch()
-    class ResizeGrip(QLabel):
-        def __init__(self, parent):
-            super().__init__('⠿ Resize', parent)
-            self.setMinimumWidth(76)
-            self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.setStyleSheet('background: #344155; padding: 4px; border-radius: 4px;')
-            self.setToolTip('Drag to resize the methodology pane')
-            self.origin = None
-            self.update_cursor()
-        def update_cursor(self, *_):
-            self.setCursor(Qt.CursorShape.SizeHorCursor if window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea else Qt.CursorShape.SizeVerCursor)
-        def mousePressEvent(self, event):
-            if event.button() == Qt.MouseButton.LeftButton:
-                self.origin = event.globalPosition()
-                self.horizontal = window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea
-                self.initial = dock.width() if self.horizontal else dock.height()
-                event.accept()
-            else:
-                super().mousePressEvent(event)
-        def mouseMoveEvent(self, event):
-            if self.origin is not None and event.buttons() & Qt.MouseButton.LeftButton:
-                delta = self.origin - event.globalPosition()
-                extent = window.width() if self.horizontal else window.height()
-                size = max(240 if self.horizontal else 150, min(int(extent * .8), self.initial + int(delta.x() if self.horizontal else delta.y())))
-                window.resizeDocks([dock], [size], Qt.Orientation.Horizontal if self.horizontal else Qt.Orientation.Vertical)
-                event.accept()
-            else:
-                super().mouseMoveEvent(event)
-        def mouseReleaseEvent(self, event):
-            self.origin = None
-            event.accept()
-    grip = ResizeGrip(titlebar)
-    title_layout.addWidget(grip)
-    dock.dockLocationChanged.connect(grip.update_cursor)
-    def move_to(area):
-        window.addDockWidget(area, dock)
-        dock.show()
-        orientation = Qt.Orientation.Vertical if area == Qt.DockWidgetArea.BottomDockWidgetArea else Qt.Orientation.Horizontal
-        window.resizeDocks([dock], [240 if orientation == Qt.Orientation.Vertical else 340], orientation)
-    def adjust_size(delta):
-        horizontal = window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea
-        extent = window.width() if horizontal else window.height()
-        current = dock.width() if horizontal else dock.height()
-        size = max(240 if horizontal else 150, min(int(extent * .8), current + delta))
-        window.resizeDocks([dock], [size], Qt.Orientation.Horizontal if horizontal else Qt.Orientation.Vertical)
+    layout.addLayout(title_layout)
+    browser = QTextBrowser(pane)
+    browser.setMinimumHeight(100)
+    browser.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+    layout.addWidget(browser, 1)
+    splitter.addWidget(central)
+    splitter.addWidget(pane)
+    splitter.setCollapsible(0, False)
+    splitter.setCollapsible(1, False)
+    splitter.setStretchFactor(0, 1)
+    splitter.setStretchFactor(1, 0)
+    window.setCentralWidget(splitter)
+    def orient(orientation):
+        splitter.setOrientation(orientation)
+        extent = splitter.height() if orientation == Qt.Orientation.Vertical else splitter.width()
+        size = 240 if orientation == Qt.Orientation.Vertical else 340
+        splitter.setSizes([max(1, extent - size), size])
+    action = QAction("Mathematical Methodology", window)
+    action.setCheckable(True)
+    action.setChecked(True)
+    action.toggled.connect(pane.setVisible)
     for label, tip, callback in (
-        ('↕', 'Dock at bottom', lambda: move_to(Qt.DockWidgetArea.BottomDockWidgetArea)),
-        ('↔', 'Dock at right', lambda: move_to(Qt.DockWidgetArea.RightDockWidgetArea)),
-        ('+', 'Increase pane size', lambda: adjust_size(80)),
-        ('−', 'Decrease pane size', lambda: adjust_size(-80)),
-        ('×', 'Hide methodology', dock.hide),
+        ('↕', 'Place below workspace', lambda: orient(Qt.Orientation.Vertical)),
+        ('↔', 'Place beside workspace', lambda: orient(Qt.Orientation.Horizontal)),
+        ('×', 'Hide methodology', lambda: action.setChecked(False)),
     ):
-        button = QToolButton(titlebar)
+        button = QToolButton(pane)
         button.setText(label)
         button.setToolTip(tip)
         button.clicked.connect(callback)
         title_layout.addWidget(button)
-    dock.setTitleBarWidget(titlebar)
-    dock.setWidget(browser)
-    window.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, dock)
-    QTimer.singleShot(0, lambda: window.resizeDocks([dock], [240], Qt.Orientation.Vertical))
-    window.methodology_dock = dock
+    window.methodology_dock = pane
+    window.methodology_splitter = splitter
+    QTimer.singleShot(0, lambda: orient(Qt.Orientation.Vertical))
     bars = window.findChildren(QMenuBar)
     menu = next((a.menu() for bar in bars for a in bar.actions()
                  if a.menu() and a.text().replace("&", "") == "View"), None)
     if menu is None:
         menu = (bars[0] if bars else window.menuBar()).addMenu("View")
-    menu.addAction(dock.toggleViewAction())
+    menu.addAction(action)
     last = None
     def refresh(*_):
         nonlocal last
