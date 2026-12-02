@@ -320,8 +320,8 @@ class FivePanelEditor(QWidget):
         super().__init__(parent)
         self.on_change = on_change
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 14, 16, 14)
-        layout.setSpacing(10)
+        layout.setContentsMargins(8, 6, 8, 6)
+        layout.setSpacing(4)
         heading = QHBoxLayout()
         title = QLabel("Prepare your Pick 3 ticket")
         title.setObjectName("sectionTitle")
@@ -452,6 +452,7 @@ class FivePanelEditor(QWidget):
             "Generate five active Pick 3 panels. QP permitted; no VOID, Fireball, advance DAYS or global QP.")
         self.full_slip_randomizer.clicked.connect(self.randomize_entire_playslip)
         heading.insertWidget(1, self.full_slip_randomizer)
+        layout.addStretch(1)
 
     def randomize_entire_playslip(self):
         """Five active panels; independently generated manual digits or terminal QP."""
