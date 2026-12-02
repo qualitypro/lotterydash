@@ -74,8 +74,8 @@ def install_consumer_workspace(window):
         setup.addLayout(row)
     shortcuts = QHBoxLayout()
     play = button("Prepare numbers", lambda: window.tabs.setCurrentIndex(0), shortcuts, True)
-    button("Preview playslip", lambda: window.tabs.setCurrentIndex(1), shortcuts)
-    button("Print / proof", lambda: window.tabs.setCurrentIndex(3), shortcuts)
+    preview = button("Preview playslip", lambda: window.tabs.setCurrentIndex(1), shortcuts)
+    proof = button("Review & print", lambda: window.tabs.setCurrentIndex(3), shortcuts)
     shortcuts.addStretch()
     layout.addLayout(shortcuts)
     next_action = QLabel()
@@ -113,6 +113,8 @@ def install_consumer_workspace(window):
             control.setText("Review" if done else "Set up")
             control.setEnabled(bool(project))
         play.setEnabled(window.tabs.isTabEnabled(0))
+        preview.setEnabled(bool(project) and window.tabs.isTabEnabled(0))
+        proof.setEnabled(bool(project) and window.tabs.isTabEnabled(0))
         if not project:
             next_action.setText("Start by creating a project or opening one you already have.")
         elif not values[1]:
