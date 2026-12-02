@@ -7,6 +7,9 @@ Historical statistics are descriptive, not predictive.
 from calendar import month_name, monthrange
 from dataclasses import replace
 
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal, Slot
+from .reactive_requests import LatestRequest
+
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -37,6 +40,28 @@ from .historical_combination_details_dialog import (
 from .historical_digit_details_dialog import (
     DigitDetailsDialog,
 )
+
+
+class _ResearchSignals(QObject):
+    completed = Signal(object, object, object)
+
+
+class _ResearchJob(QRunnable):
+    def __init__(self, token, provider):
+        super().__init__()
+        self.token = token
+        self.provider = provider
+        self.signals = _ResearchSignals()
+
+    def run(self):
+        try:
+            snapshot = self.provider(self.token.key)
+            if not isinstance(snapshot, IntelligenceSnapshot) or snapshot.filters != self.token.key:
+                raise ValueError("Provider returned an invalid historical snapshot")
+        except Exception as error:
+            self.signals.completed.emit(self.token, None, str(error))
+        else:
+            self.signals.completed.emit(self.token, snapshot, None)
 
 
 class InteractiveHistoricalIntelligenceDialog(
@@ -215,6 +240,13 @@ class InteractiveHistoricalIntelligenceDialog(
             self.open_digit_inspection
         )
 
+        self._requests = LatestRequest()
+        self._refresh_timer = QTimer(self)
+        self._refresh_timer.setSingleShot(True)
+        self._refresh_timer.setInterval(180)
+        self._refresh_timer.timeout.connect(self.apply_filters)
+        self.finished.connect(self._stop_refresh)
+        self.apply_button.setText("Retry refresh")
         self._mark_pending()
 
         from .historical_action_visibility import (
@@ -345,69 +377,65 @@ class InteractiveHistoricalIntelligenceDialog(
             ),
         )
 
+    def _set_research_ready(self, ready):
+        for widget in (self.combination_action, self.digit_action,
+                       self.combination_chart, self.digit_chart):
+            widget.setEnabled(ready)
+
     def _mark_pending(self, *_):
-        if self._loading:
+        if self._loading or self._requests.closed:
             return
-
-        pending = (
-            self.selected_filters()
-            != self.snapshot.filters
-        )
-
-        self.apply_button.setEnabled(pending)
-
+        self._requests.invalidate()
+        self._refresh_timer.stop()
+        pending = self.selected_filters() != self.snapshot.filters
+        self._set_research_ready(not pending)
+        self.apply_button.hide()
         self.filter_feedback.setText(
-            "Unapplied changes. Apply filters to refresh."
-            if pending
+            "Updating historical research…" if pending
             else "Historical filters are current."
         )
-
-        self.combination_action.setEnabled(not pending)
-        self.digit_action.setEnabled(not pending)
-
-        self.combination_chart.setEnabled(not pending)
-        self.digit_chart.setEnabled(not pending)
+        if pending:
+            self._refresh_timer.start()
 
     def apply_filters(self, *_):
-        if self._loading:
+        if self._loading or self._requests.closed:
             return False
-
+        self._refresh_timer.stop()
         requested = self.selected_filters()
-
         if requested == self.snapshot.filters:
             self._mark_pending()
             return True
-
-        self._loading = True
-
-        self.filter_group.setEnabled(False)
-
-        try:
-            snapshot = self._load_snapshot(requested)
-
-            self.set_snapshot(snapshot)
-
-        except Exception as error:
-            self.filter_feedback.setText(
-                f"Unable to refresh historical data: {error}"
-            )
-
-            return False
-
-        finally:
-            self._loading = False
-            self.filter_group.setEnabled(True)
-
-        self._mark_pending()
+        token = self._requests.begin(requested)
+        self._set_research_ready(False)
+        self.apply_button.hide()
+        self.filter_feedback.setText("Updating historical research…")
+        job = _ResearchJob(token, self.snapshot_provider)
+        job.signals.completed.connect(self._research_completed)
+        QThreadPool.globalInstance().start(job)
         return True
 
-    def reset_filters(self, *_):
-        self._populate_controls(
-            self.initial_filters
-        )
-
+    @Slot(object, object, object)
+    def _research_completed(self, token, snapshot, error):
+        if not self._requests.finish(token):
+            return
+        if token.key != self.selected_filters():
+            return
+        if error is not None:
+            self.filter_feedback.setText("Unable to refresh historical data. Please retry.")
+            self.apply_button.setEnabled(True)
+            self.apply_button.show()
+            return
+        self.set_snapshot(snapshot)
         self._mark_pending()
-        return self.apply_filters()
+
+    def _stop_refresh(self, *_):
+        self._refresh_timer.stop()
+        self._requests.close()
+
+    def reset_filters(self, *_):
+        self._populate_controls(self.initial_filters)
+        self._mark_pending()
+        return True
 
     def create_combination_inspection(self, combination):
         if self.selected_filters() != self.snapshot.filters:
