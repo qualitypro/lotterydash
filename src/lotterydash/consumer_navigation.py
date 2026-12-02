@@ -29,6 +29,10 @@ def install_navigation(window):
     column.setSpacing(5)
     heading = QLabel("WORKSPACE")
     heading.setObjectName("navigationHeading")
+    brand = QLabel("LotteryDash")
+    brand.setObjectName("sidebarBrand")
+    column.addWidget(brand)
+    column.addSpacing(16)
     column.addWidget(heading)
     group = QButtonGroup(sidebar)
     group.setExclusive(True)
@@ -46,6 +50,11 @@ def install_navigation(window):
         index = next((i for i in range(tabs.count()) if tabs.tabText(i) == source), -1)
         if index < 0:
             continue
+        if source == "Settings":
+            column.addSpacing(18)
+            section = QLabel("CONFIGURATION")
+            section.setObjectName("navigationHeading")
+            column.addWidget(section)
         button = QPushButton(label, sidebar)
         button.setObjectName("navigationItem")
         button.setCheckable(True)
@@ -65,6 +74,9 @@ def install_navigation(window):
         compact = sidebar.width() > 70
         sidebar.setFixedWidth(56 if compact else 190)
         heading.setVisible(not compact)
+        for label in sidebar.findChildren(QLabel, "navigationHeading"):
+            label.setVisible(not compact)
+        brand.setText("LD" if compact else "LotteryDash")
         for i, button in buttons.items():
             button.setToolTip(labels[i])
             button.setText("" if compact else labels[i])
