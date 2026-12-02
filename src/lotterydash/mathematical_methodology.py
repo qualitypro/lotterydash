@@ -46,7 +46,7 @@ def install_methodology_dock(window):
     """Keep a separate, context-sensitive mathematical reference visible."""
     from html import escape
     from PySide6.QtCore import Qt, QTimer
-    from PySide6.QtWidgets import QDockWidget, QMenuBar, QWidget, QHBoxLayout, QLabel, QToolButton
+    from PySide6.QtWidgets import QDockWidget, QMenuBar, QWidget, QHBoxLayout, QLabel, QToolButton, QSizePolicy
     from .magic_ticket_settings import load_settings
     dock = QDockWidget("ƒ(x) Mathematical Methodology", window)
     dock.setObjectName("mathematicalMethodologyDock")
@@ -55,6 +55,11 @@ def install_methodology_dock(window):
     browser = QTextBrowser(dock)
     browser.setMinimumWidth(240)
     browser.setMinimumHeight(120)
+    browser.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+    window.setStyleSheet(window.styleSheet() + '''
+        QMainWindow::separator { background: #40516a; width: 9px; height: 9px; }
+        QMainWindow::separator:hover { background: #80b5ff; }
+    ''')
     dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
     # Explicit docking controls avoid accidental floating during vertical resizing.
     titlebar = QWidget(dock)
@@ -62,14 +67,56 @@ def install_methodology_dock(window):
     title_layout.setContentsMargins(8, 2, 4, 2)
     title_layout.addWidget(QLabel('ƒ(x) Mathematical Methodology', titlebar))
     title_layout.addStretch()
+    class ResizeGrip(QLabel):
+        def __init__(self, parent):
+            super().__init__('⠿ Resize', parent)
+            self.setMinimumWidth(76)
+            self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.setStyleSheet('background: #344155; padding: 4px; border-radius: 4px;')
+            self.setToolTip('Drag to resize the methodology pane')
+            self.origin = None
+            self.update_cursor()
+        def update_cursor(self, *_):
+            self.setCursor(Qt.CursorShape.SizeHorCursor if window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea else Qt.CursorShape.SizeVerCursor)
+        def mousePressEvent(self, event):
+            if event.button() == Qt.MouseButton.LeftButton:
+                self.origin = event.globalPosition()
+                self.horizontal = window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea
+                self.initial = dock.width() if self.horizontal else dock.height()
+                event.accept()
+            else:
+                super().mousePressEvent(event)
+        def mouseMoveEvent(self, event):
+            if self.origin is not None and event.buttons() & Qt.MouseButton.LeftButton:
+                delta = self.origin - event.globalPosition()
+                extent = window.width() if self.horizontal else window.height()
+                size = max(240 if self.horizontal else 150, min(int(extent * .8), self.initial + int(delta.x() if self.horizontal else delta.y())))
+                window.resizeDocks([dock], [size], Qt.Orientation.Horizontal if self.horizontal else Qt.Orientation.Vertical)
+                event.accept()
+            else:
+                super().mouseMoveEvent(event)
+        def mouseReleaseEvent(self, event):
+            self.origin = None
+            event.accept()
+    grip = ResizeGrip(titlebar)
+    title_layout.addWidget(grip)
+    dock.dockLocationChanged.connect(grip.update_cursor)
     def move_to(area):
         window.addDockWidget(area, dock)
         dock.show()
         orientation = Qt.Orientation.Vertical if area == Qt.DockWidgetArea.BottomDockWidgetArea else Qt.Orientation.Horizontal
         window.resizeDocks([dock], [240 if orientation == Qt.Orientation.Vertical else 340], orientation)
+    def adjust_size(delta):
+        horizontal = window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea
+        extent = window.width() if horizontal else window.height()
+        current = dock.width() if horizontal else dock.height()
+        size = max(240 if horizontal else 150, min(int(extent * .8), current + delta))
+        window.resizeDocks([dock], [size], Qt.Orientation.Horizontal if horizontal else Qt.Orientation.Vertical)
     for label, tip, callback in (
         ('↕', 'Dock at bottom', lambda: move_to(Qt.DockWidgetArea.BottomDockWidgetArea)),
         ('↔', 'Dock at right', lambda: move_to(Qt.DockWidgetArea.RightDockWidgetArea)),
+        ('+', 'Increase pane size', lambda: adjust_size(80)),
+        ('−', 'Decrease pane size', lambda: adjust_size(-80)),
         ('×', 'Hide methodology', dock.hide),
     ):
         button = QToolButton(titlebar)
