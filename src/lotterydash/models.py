@@ -16,6 +16,7 @@ class PlayType(str, Enum):
 class Draw(str, Enum):
     MIDDAY = "midday"
     EVENING = "evening"
+    BOTH = "both"
 
 
 @dataclass(frozen=True)
@@ -25,8 +26,11 @@ class Pick3Play:
     amount: Decimal = Decimal("1.00")
     draw: Draw = Draw.EVENING
     fireball: bool = False
+    mode: str = "manual"  # manual, qp, void
 
     def __post_init__(self):
+        if self.mode not in ("manual", "qp", "void"):
+            raise ValueError("Invalid panel mode")
         if len(self.digits) != 3 or not all(c in "0123456789" for c in self.digits):
             raise ValueError("Pick 3 requires exactly three digits (000-999)")
         if self.amount not in (Decimal("0.50"), Decimal("1.00")):

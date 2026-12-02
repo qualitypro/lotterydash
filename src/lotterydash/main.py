@@ -342,6 +342,10 @@ class MainWindow(LegacyMainWindow):
         self._game_changed()
         self._update_toolbar_context()
 
+        # Read-only live ticket purchase estimate.
+        from .ticket_cost_display import install_ticket_cost_display
+        install_ticket_cost_display(self)
+
     def changeEvent(self, event):
         super().changeEvent(event)
         if hasattr(self, "app_title_bar"):
@@ -464,10 +468,12 @@ class MainWindow(LegacyMainWindow):
         restored = [
             Pick3Play(digits=p["digits"], play_type=p["play_type"],
                       amount=Decimal(p["amount"]), draw=p["draw"],
-                      fireball=p.get("fireball", False))
+                      fireball=p.get("fireball", False),
+                      mode=p.get("mode", "manual"))
             for p in data
         ]
         self.panel_editor.set_plays(restored)
+        self.panel_editor.set_global_options(self.project.get("global_options", {}) if self.project else {})
         self.plays = restored
 
     def clear(self):
@@ -512,7 +518,7 @@ class MainWindow(LegacyMainWindow):
         return [
             {"digits": p.digits, "play_type": p.play_type.value,
              "amount": str(p.amount), "draw": p.draw.value,
-             "fireball": p.fireball}
+             "fireball": p.fireball, "mode": p.mode}
             for p in self.plays
         ]
 
@@ -544,7 +550,8 @@ class MainWindow(LegacyMainWindow):
                 for p in project["plays"]:
                     Pick3Play(digits=p["digits"], play_type=p["play_type"],
                               amount=Decimal(p["amount"]), draw=p["draw"],
-                              fireball=p.get("fireball", False))
+                              fireball=p.get("fireball", False),
+                              mode=p.get("mode", "manual"))
             self.project = project
             self.project_path = Path(filename)
             self.game_selector.setCurrentIndex(
@@ -581,6 +588,8 @@ class MainWindow(LegacyMainWindow):
             return
         payload = dict(self.project)
         payload["plays"] = self._serialize_plays() if payload["game"] == "pick3" else []
+        if payload["game"] == "pick3":
+            payload["global_options"] = self.panel_editor.global_options()
         try:
             save_project(target, payload, overwrite=target == self.project_path)
             self.project = payload
@@ -666,6 +675,141 @@ class MainWindow(LegacyMainWindow):
         except (OSError, ValueError, KeyError) as exc:
             QMessageBox.warning(self, "Publication failed", str(exc))
 
+
+
+    def print_calibrated_playslip(self):
+        """Generate calibrated PDF and optionally print."""
+        from datetime import datetime
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        from .calibrated_print import PRINTER, render, submit
+
+        if self.game_selector.currentData() != "pick3":
+            QMessageBox.warning(
+                self, "Unsupported game",
+                "Calibrated printing supports Pick 3 only."
+            )
+            return
+
+        try:
+            self._sync_panel_plays()
+
+            if not self.plays:
+                raise ValueError("Enter at least one play")
+
+            folder = (
+                Path.home()
+                / "lotterydash-projects"
+                / "print-jobs"
+            )
+
+            filename = (
+                "pick3-pass7-"
+                + datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+                + ".pdf"
+            )
+
+            pdf_path, marks = render(
+                self.plays, folder / filename,
+                self.panel_editor.global_options()
+            )
+
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            QMessageBox.critical(
+                self, "Calibration failed", str(exc)
+            )
+            return
+
+        QDesktopServices.openUrl(
+            QUrl.fromLocalFile(str(pdf_path.resolve()))
+        )
+
+        message = (
+            f"PDF: {pdf_path}\\n"
+            f"Selected marks: {marks}\\n"
+            f"Printer: {PRINTER}\\n"
+            "Calibration: Pass 7\\n\\n"
+            "Inspect the PDF preview before printing.\\n"
+            "Have you physically verified this calibration?\\n\\n"
+            "The driverless queue does not advertise the "
+            "3.25 x 8.5 inch custom paper size.\\n"
+            "Use compatible manual-feed media.\\n\\n"
+            "Submit one print job?"
+        )
+
+        answer = QMessageBox.question(
+            self,
+            "Confirm physical printing",
+            message,
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        )
+
+        if answer != QMessageBox.StandardButton.Yes:
+            self.statusBar().showMessage(
+                f"PDF saved; printing cancelled: {pdf_path}"
+            )
+            return
+
+        try:
+            result = submit(pdf_path)
+            QMessageBox.information(
+                self,
+                "Print submitted",
+                f"{result}\\n\\nPDF: {pdf_path}"
+            )
+        except Exception as exc:
+            QMessageBox.critical(
+                self,
+                "Printing failed",
+                f"{exc}\\n\\nPDF: {pdf_path}"
+            )
+
+
+# LOTTERYDASH_ACTIVE_PROJECT_SELECTOR_V1
+import os as _workspace_os
+
+_workspace_backend = _workspace_os.environ.get(
+    "LOTTERYDASH_STORAGE_BACKEND", "json"
+).strip().lower()
+
+if _workspace_backend == "json":
+    from .active_project_selector import wire as _wire_active_project_selector
+    _wire_active_project_selector(MainWindow)
+elif _workspace_backend == "postgresql":
+    from .persistence.production_workspace import wire_postgresql
+    wire_postgresql(MainWindow)
+else:
+    raise ValueError(
+        "Unsupported LotteryDash storage backend: "
+        + _workspace_backend
+    )
+
+
+# SPRINT_05E_LIVE_PREVIEW_HOOK
+from .live_playslip_preview import install as _install_live_preview
+_05e_original_init = MainWindow.__init__
+def _05e_init(self, *args, **kwargs):
+    _05e_original_init(self, *args, **kwargs)
+    _install_live_preview(self)
+MainWindow.__init__ = _05e_init
+
+
+# LOTTERYDASH_P10H_HISTORICAL_INTELLIGENCE
+from .historical_production_provider import (
+    install_production as _install_historical_intelligence,
+)
+
+_p10h_original_init = MainWindow.__init__
+
+
+def _p10h_init(self, *args, **kwargs):
+    _p10h_original_init(self, *args, **kwargs)
+    _install_historical_intelligence(self)
+
+
+MainWindow.__init__ = _p10h_init
 
 def main():
     import sys

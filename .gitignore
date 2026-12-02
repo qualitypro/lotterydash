@@ -7,3 +7,41 @@ build/
 dist/
 *.egg-info/
 *.pdf
+
+# LOTTERYDASH_05H_RELEASE_CLEANUP
+
+# Python environments and generated files
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# Development diagnostics
+/images/diagnostics/
+
+# Temporary sprint installers
+/lotterydash_sprint*.sh
+/lotterydash_05e_*.sh
+
+# Calibration experiments
+/pick3_pass7_measure.py
+/pick3_pass7_validation.sh
+
+# Stray Git metadata
+/FETCH_HEAD
+
+# Generated documents and logs
+*.pdf
+*.log
+
+# Local project data
+*.lottery.json
+
+# Local editor and system files
+.DS_Store
+*~
+*.swp

@@ -11,6 +11,11 @@ requires-python = ">=3.10"
 dependencies = ["PySide6>=6.6", "reportlab>=4.0"]
 
 [project.optional-dependencies]
+postgresql = ["psycopg[binary]>=3.3,<4"]
+automap = [
+    "numpy>=1.26",
+    "opencv-python-headless>=4.8",
+]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
@@ -22,3 +27,6 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.setuptools.package-data]
+"lotterydash.persistence" = ["sql/*.sql"]

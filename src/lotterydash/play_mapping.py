@@ -31,6 +31,7 @@ def saved_alias(field: str) -> str:
         "amount.0.50": "amount.half-dollar",
         "midday": "draw-time.mid",
         "evening": "draw-time.eve",
+        "both": "draw-time.both",
     }
     return f"{prefix}.{aliases.get(remainder, remainder)}"
 

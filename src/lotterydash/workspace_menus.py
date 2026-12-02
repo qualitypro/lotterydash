@@ -68,8 +68,16 @@ def create_workspace_menus(window):
     action(print_menu, "Export Draft PDF…", window.export)
     action(print_menu, "Export Mapped PDF Proof…", window.export_mapped)
     print_menu.addSeparator()
-    notice = print_menu.addAction("Physical printing requires verified calibration")
-    notice.setEnabled(False)
+    action(
+        print_menu,
+        "Print Calibrated Playslip…",
+        window.print_calibrated_playslip,
+        "Ctrl+P"
+    )
+
+    from .historical_browser import install_workspace_history
+    history_menu = bar.addMenu("&History")
+    install_workspace_history(history_menu, window)
 
     help_menu = bar.addMenu("&Help")
     action(help_menu, "Element Guide", lambda: tab("Element Guide"), "F1")
