@@ -169,7 +169,17 @@ class DigitPlayAction(QWidget):
         self.refresh()
 
         try:
-            result = self.controller.transfer(value)
+            signature = tuple(self.chart.bubbles)
+
+            def is_current():
+                return (
+                    self.ranked_numbers() == value
+                    and tuple(self.chart.bubbles) == signature
+                    and self.isEnabled()
+                    and self.chart.isEnabled()
+                )
+
+            result = self.controller.transfer(value, is_current=is_current)
 
             self.last_result = result
             self.feedback.setText(result.message)
