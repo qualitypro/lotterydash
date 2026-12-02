@@ -1,6 +1,7 @@
 """Panel-specific historical intelligence controls."""
 
 from datetime import date
+import logging
 
 from PySide6.QtCore import Qt, QPointF, QLineF
 from PySide6.QtGui import QIcon, QPixmap, QPainter, QPen, QColor
@@ -180,12 +181,13 @@ class HistoricalWandIntegration:
 
             return dialog.exec()
 
-        except Exception:
+        except Exception as error:
+            logging.getLogger(__name__).exception("Historical Intelligence launch failed for panel %s", panel.letter)
             QMessageBox.warning(
                 self.parent,
                 "Historical Intelligence unavailable",
                 "Historical drawing data could not be loaded. "
-                "Check database availability and try again. "
+                f"Details: {type(error).__name__}: {error}\\n"
                 "No playslip changes were requested by opening "
                 "this window.",
             )
