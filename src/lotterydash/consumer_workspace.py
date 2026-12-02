@@ -1,7 +1,7 @@
 """Consumer overview and contextual navigation."""
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
-                               QLabel, QPushButton, QProgressBar, QFrame)
+                               QLabel, QPushButton, QProgressBar, QFrame, QDockWidget)
 
 
 def setup_steps(project):
@@ -105,4 +105,15 @@ def install_consumer_workspace(window):
     timer.timeout.connect(refresh)
     timer.start()
     refresh()
+
+    preview_docks = [dock for dock in window.findChildren(QDockWidget)
+                     if "playslip" in dock.windowTitle().lower()]
+
+    def update_preview(index):
+        # Only show the live ticket beside ticket-related workspaces.
+        for dock in preview_docks:
+            dock.setVisible(index in (0, 1, 3))
+
+    window.tabs.currentChanged.connect(update_preview)
     window.tabs.setCurrentWidget(page)
+    update_preview(window.tabs.currentIndex())
