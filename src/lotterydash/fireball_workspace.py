@@ -43,7 +43,7 @@ class Job(QRunnable):
         try:
             cutoff = min(date.today(), date.fromisoformat(self.options["end"])) if self.options["end"] else date.today()
             rows, conflicts = FireballRepository().load(self.target, self.session, date.fromisoformat(self.options["start"]), cutoff)
-            result = (summarize(rows, cutoff, self.options["half_life"]), len(rows), conflicts)
+            result = (summarize(rows, cutoff, self.options["half_life"], target=self.target), len(rows), conflicts)
             self.signals.done.emit(self.token, result, None)
         except Exception as exc:
             self.signals.done.emit(self.token, None, str(exc))
@@ -52,7 +52,7 @@ def install_fireball_workspace(window):
     pane = QWidget(window.tabs)
     layout = QVBoxLayout(pane)
     layout.addWidget(QLabel("Fireball Intelligence — shared by Pick 2, Pick 3, Pick 4 and Pick 5"))
-    info = QLabel("One Fireball digit per drawing session. A Fireball replaces one winning-number position at a time; it is not a player-selected digit. Historical frequencies are descriptive.")
+    info = QLabel("One Fireball digit per drawing session. A Fireball replaces one winning-number position at a time; it is not a player-selected digit. Historical frequencies are descriptive. Uses dates within ±30 calendar days across historical years, with a 7-day proximity half-life and the configured historical recency half-life.")
     info.setWordWrap(True)
     layout.addWidget(info)
     controls = QHBoxLayout()
