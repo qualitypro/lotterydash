@@ -77,17 +77,27 @@ def install_magic_ticket(editor, provider, icon):
     timer = QTimer(editor)
     timer.setSingleShot(True)
     timer.setInterval(200)
+    editor.magic_ticket_result_date = None
+    editor.magic_ticket_state = 'manual'
+    def report_failure(message):
+        editor.magic_ticket_state = 'failed'
+        previous = editor.magic_ticket_result_date
+        status.setText(f'Magic Ticket — {target_date.date().toString("MMM d, yyyy")} not generated. Previous result: {previous or "none"}. {message}')
     def schedule(*_):
         if button.isChecked():
-            status.setText('Magic Ticket active — updating…')
+            editor.magic_ticket_state = 'pending'
+            status.setText(f'Magic Ticket — updating for {target_date.date().toString("MMM d, yyyy")}…')
             timer.start()
     def generate():
-        if not button.isChecked() or not editor.isEnabled():
+        if not button.isChecked():
+            return
+        if not editor.isEnabled():
+            report_failure('Ticket editor unavailable.')
             return
         try:
             generate_ticket()
         except Exception as error:
-            status.setText('Magic Ticket unavailable — previous numbers retained if generation failed before application: ' + str(error))
+            report_failure(str(error))
     def generate_ticket():
         panels = tuple(editor.panels)
         options = load_settings()
@@ -96,7 +106,7 @@ def install_magic_ticket(editor, provider, icon):
         start = date.fromisoformat(options["start"])
         end = min(date.today(), date.fromisoformat(options["end"])) if options["end"] else date.today()
         if start > end:
-            status.setText("Magic Ticket unavailable — invalid historical date range; previous numbers retained.")
+            report_failure("Invalid historical date range.")
             return
         global_options = editor.global_options()
         wager = options["wager"]
@@ -125,7 +135,7 @@ def install_magic_ticket(editor, provider, icon):
                 if min(p.play_type.findData("straight"), p.amount.findData(wager), p.draw.findData(draw)) < 0:
                     raise ValueError("Unsupported ticket configuration")
         except Exception as error:
-            status.setText("Magic Ticket unavailable — previous numbers retained: " + str(error))
+            report_failure(str(error))
             return
         finally:
             QApplication.restoreOverrideCursor()
@@ -140,6 +150,8 @@ def install_magic_ticket(editor, provider, icon):
             p._panel_toggled(True)
         if options['preserve']:
             editor.set_global_options(global_options)
+        editor.magic_ticket_result_date = target.isoformat()
+        editor.magic_ticket_state = 'ready'
         editor._changed()
         status.setText(f'Magic Ticket active — {target:%b %d, %Y}; historical ranking, not prediction.')
 
@@ -149,7 +161,10 @@ def install_magic_ticket(editor, provider, icon):
             schedule()
         else:
             timer.stop()
+            editor.magic_ticket_state = 'manual'
             status.setText('Manual mode')
     button.toggled.connect(toggle)
     target_date.dateChanged.connect(schedule)
+    target_date.calendarWidget().clicked.connect(schedule)
+    target_date.editingFinished.connect(schedule)
     timer.timeout.connect(generate)
