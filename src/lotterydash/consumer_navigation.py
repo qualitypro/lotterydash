@@ -68,6 +68,7 @@ def install_navigation(window):
     entries = (
         ("Overview", "Overview", QStyle.StandardPixmap.SP_DirHomeIcon),
         ("Play", "Prepare ticket", QStyle.StandardPixmap.SP_FileDialogDetailedView),
+        ("Fireball", "Fireball intelligence", QStyle.StandardPixmap.SP_DialogApplyButton),
         ("Playslip", "Playslip preview", QStyle.StandardPixmap.SP_FileIcon),
         ("Mapping Studio", "Mapping studio", QStyle.StandardPixmap.SP_FileDialogContentsView),
         ("Print / Proof", "Print & proof", QStyle.StandardPixmap.SP_DialogSaveButton),
