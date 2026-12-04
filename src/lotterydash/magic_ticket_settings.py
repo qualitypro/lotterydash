@@ -4,7 +4,7 @@ from PySide6.QtCore import QDate, QSettings
 from PySide6.QtWidgets import (QDialog, QFormLayout, QComboBox, QDateEdit,
     QDoubleSpinBox, QCheckBox, QDialogButtonBox, QLabel, QMessageBox, QPushButton)
 
-DEFAULTS = dict(start="1988-01-01", end="", calendar="today", month=1, day=1,
+DEFAULTS = dict(start="1988-01-01", end="",
                 session="panel", weighting="recency", half_life=10.0,
                 ranking="exact", unique=True, wager="1.00", preserve=False)
 
@@ -33,9 +33,9 @@ def configure(parent):
         w.setMaximumDate(QDate.currentDate())
         controls[key]=w
         form.addRow(label,w)
-    combo("calendar","Calendar matching",[("Target drawing month and day","today"),("All dates in range","all"),("Custom month/day","custom")])
-    combo("month","Custom month",[(str(i),i) for i in range(1,13)])
-    combo("day","Custom day",[(str(i),i) for i in range(1,32)])
+    note_date = QLabel("Calendar matching always uses the main-window target drawing date.")
+    note_date.setWordWrap(True)
+    form.addRow(note_date)
     combo("session","Research session",[("Match each panel","panel"),("Both sessions","both"),("Midday","midday"),("Evening","evening")])
     combo("weighting","Historical weighting",[("Recency weighted","recency"),("Equal frequency","unweighted")])
     half=QDoubleSpinBox()
@@ -69,7 +69,6 @@ def configure(parent):
             else: result[k]=w.value()
         try:
             if result["start"]>result["end"]: raise ValueError("Start date must precede end date.")
-            if result["calendar"]=="custom": date(2000,result["month"],result["day"])
         except ValueError as exc:
             QMessageBox.warning(dialog,"Invalid settings",str(exc))
             return
