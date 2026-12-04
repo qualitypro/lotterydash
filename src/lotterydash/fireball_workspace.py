@@ -2,7 +2,7 @@
 from datetime import date
 from PySide6.QtCore import Qt, QTimer, QRunnable, QThreadPool, QObject, Signal, QSettings
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton, QTableWidget, QTableWidgetItem, QSpinBox, QDoubleSpinBox
-from .fireball_intelligence import FireballRepository, summarize, replacement_outcomes
+from .fireball_intelligence import FireballRepository, summarize, calendar_distance
 from .magic_ticket_settings import load_settings
 
 class NumericItem(QTableWidgetItem):
@@ -31,6 +31,25 @@ def populate_fireball_table(table, stats, count):
         table.setSortingEnabled(True)
 
 
+def populate_history(table, records):
+    header = table.horizontalHeader()
+    column, order = header.sortIndicatorSection(), header.sortIndicatorOrder()
+    table.setSortingEnabled(False)
+    try:
+        table.clearContents()
+        table.setRowCount(len(records))
+        for row, (day, session, digit, distance, weight) in enumerate(records):
+            for col, (label, value) in enumerate((
+                (day.isoformat(), day.toordinal()), (session.title(), session),
+                (str(digit), digit), (str(distance), distance),
+                (f"{weight:.6f}", weight),
+            )):
+                table.setItem(row, col, NumericItem(label, value))
+    finally:
+        header.setSortIndicator(column, order)
+        table.setSortingEnabled(True)
+
+
 class Signals(QObject):
     done = Signal(int, object, object)
 
@@ -44,7 +63,13 @@ class Job(QRunnable):
             cutoff = min(date.today(), date.fromisoformat(self.options["end"])) if self.options["end"] else date.today()
             rows, conflicts = FireballRepository().load(self.target, self.session, date.fromisoformat(self.options["start"]), cutoff, radius=self.options["fireball_radius"])
             result = (summarize(rows, cutoff, self.options["half_life"], target=self.target, proximity_half_life=self.options["fireball_proximity"]), len(rows), conflicts)
-            self.signals.done.emit(self.token, result, None)
+            records = tuple(
+                (day, session, digit, calendar_distance(day, self.target),
+                 summarize(((day, session, digit),), cutoff, self.options["half_life"],
+                           target=self.target, proximity_half_life=self.options["fireball_proximity"])[digit][2])
+                for day, session, digit in rows
+            )
+            self.signals.done.emit(self.token, (*result, records), None)
         except Exception as exc:
             self.signals.done.emit(self.token, None, str(exc))
 
@@ -90,12 +115,17 @@ def install_fireball_workspace(window):
     table.setSortingEnabled(True)
     table.horizontalHeader().setSectionsClickable(True)
     table.horizontalHeader().setSortIndicatorShown(True)
-    layout.addWidget(table)
-    for length in (2,3,4,5):
-        digits = "12345"[:length]
-        example = QLabel(f"Pick {length}: {digits} + Fireball 7 → " + ", ".join(replacement_outcomes(digits,7)))
-        example.setWordWrap(True)
-        layout.addWidget(example)
+    layout.addWidget(table, 1)
+    layout.addWidget(QLabel("Historical Fireball drawing records"))
+    history = QTableWidget(0, 5)
+    history.setHorizontalHeaderLabels(["Drawing date", "Session", "Fireball", "Calendar distance (days)", "Historical weight"])
+    history.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+    history.horizontalHeader().setSortIndicator(4, Qt.SortOrder.DescendingOrder)
+    history.setSortingEnabled(True)
+    history.horizontalHeader().setSectionsClickable(True)
+    history.horizontalHeader().setSortIndicatorShown(True)
+    history.horizontalHeader().setStretchLastSection(True)
+    layout.addWidget(history, 2)
     target = getattr(window.panel_editor, "magic_ticket_target_date", None)
     state = {"token":0, "jobs":{}}
     timer = QTimer(pane)
@@ -106,6 +136,7 @@ def install_fireball_workspace(window):
     def schedule(*args):
         state["token"] += 1
         table.clearContents()
+        history.setRowCount(0)
         target_label.setText("Target: " + selected_date().isoformat())
         status.setText("Waiting for historical results…")
         if window.tabs.currentWidget() is pane:
@@ -117,8 +148,9 @@ def install_fireball_workspace(window):
         if error:
             status.setText("Fireball data unavailable: " + error)
             return
-        stats, count, conflicts = result
+        stats, count, conflicts, records = result
         populate_fireball_table(table, stats, count)
+        populate_history(history, records)
         status.setText(f"{count} recorded sessions; {conflicts} conflicting sessions excluded." if count else f"No matching Fireball results; {conflicts} conflicts excluded.")
     def run():
         token = state["token"]
@@ -126,7 +158,7 @@ def install_fireball_workspace(window):
         options.update(half_life=recency.value(), fireball_radius=radius.value(), fireball_proximity=proximity.value())
         job = Job(token, selected_date(), session.currentData(), options)
         state["jobs"][token] = job
-        job.signals.done.connect(completed)
+        job.signals.done.connect(completed, Qt.ConnectionType.QueuedConnection)
         QThreadPool.globalInstance().start(job)
     timer.timeout.connect(run)
     session.currentIndexChanged.connect(schedule)
