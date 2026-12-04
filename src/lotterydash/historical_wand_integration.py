@@ -50,8 +50,9 @@ def wand_icon():
     return QIcon(pixmap)
 
 
-def default_filters(panel, today=None):
+def default_filters(panel, today=None, *, target=None):
     today = today or date.today()
+    target = target or today
 
     session = panel.draw.currentData()
 
@@ -63,8 +64,8 @@ def default_filters(panel, today=None):
 
     return IntelligenceFilter(
         as_of=today,
-        month=today.month,
-        day=today.day,
+        month=target.month,
+        day=target.day,
         sessions=sessions,
     )
 
@@ -173,10 +174,12 @@ class HistoricalWandIntegration:
         dialog = None
 
         try:
+            calendar = getattr(self.editor, "magic_ticket_target_date", None)
+            target = calendar.date().toPython() if calendar is not None else date.today()
             dialog = self.dialog_factory(
                 self.editor,
                 panel,
-                default_filters(panel),
+                default_filters(panel, target=target),
                 self.snapshot_provider,
                 self.parent,
             )
