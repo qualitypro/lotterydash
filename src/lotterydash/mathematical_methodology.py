@@ -5,7 +5,7 @@ HTML = """<h1>Mathematical Methodology</h1>
 <p><b>Purpose.</b> LotteryDash summarizes recorded Pick 3 drawings and ranks candidate numbers using explicitly selected statistical rules. These are descriptive statistics, not forecasts. All numerical examples below are illustrative, not live database results.</p>
 <h2>1. Define the historical sample before calculating</h2>
 <p>Let N be the number of qualifying drawings, indexed by i = 1, …, N. Each drawing has a calendar date t<sub>i</sub>, a midday or evening session, and an ordered three-digit outcome x<sub>i</sub> = (x<sub>i1</sub>, x<sub>i2</sub>, x<sub>i3</sub>). Each digit belongs to {0, …, 9}; leading zeros are meaningful. The same date and session must not occur twice in the input.</p>
-<p>Magic Ticket restricts the sample to the inclusive historical start and end dates, selected sessions, and calendar matching rule. Target-date matching uses the target month and day across historical years, not the future target year. Custom matching uses the configured month/day instead; all-dates mode imposes no month/day restriction. The historical cutoff cannot exceed today's date. A February 29 filter only matches recorded leap-day drawings. Missing drawings are not counted as zero-valued outcomes.</p>
+<p>Magic Ticket restricts the sample to the inclusive historical start and end dates, selected sessions, and the main-window target month and day across historical years, not the future target year. No independent calendar override is used. The historical cutoff cannot exceed today's date. A February 29 filter only matches recorded leap-day drawings. Missing drawings are not counted as zero-valued outcomes.</p>
 <h2>2. Ordinary frequency consolidation (equal weighting)</h2>
 <p style="font-size:18pt">C(c) = ∑<sub>i=1</sub><sup>N</sup> 𝟙(x<sub>i</sub> = c)</p>
 <p style="font-size:18pt">F(c) = C(c) / N</p>
@@ -167,7 +167,9 @@ def install_methodology_dock(window):
         index = window.tabs.currentIndex()
         project = getattr(window, "project", None)
         options = load_settings() if index == 0 and project else {}
-        key = (index, bool(project), tuple(sorted(options.items())))
+        control = getattr(window.panel_editor, 'magic_ticket_target_date', None)
+        target = control.date().toString('yyyy-MM-dd') if control is not None else 'Unavailable'
+        key = (index, bool(project), target, tuple(sorted(options.items())))
         if key == last:
             return
         last = key
@@ -188,7 +190,7 @@ def install_methodology_dock(window):
                             f"<p style='font-size:18pt'>{weight}</p>"
                             f"<p>Historical range: {escape(options['start'])} to "
                             f"{escape(options['end'] or 'today')}; "
-                            f"calendar: {escape(options['calendar'])}; "
+                            f"target drawing date: {escape(target)} (month/day matching); "
                             f"session: {escape(options['session'])}.</p>"
                             "<p>Configured equations, not a report of a completed calculation.</p>" + HTML)
         else:
