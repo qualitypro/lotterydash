@@ -1,9 +1,35 @@
 """Independent Fireball research workspace; no wager changes."""
 from datetime import date
-from PySide6.QtCore import QTimer, QRunnable, QThreadPool, QObject, Signal
+from PySide6.QtCore import Qt, QTimer, QRunnable, QThreadPool, QObject, Signal
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton, QTableWidget, QTableWidgetItem
 from .fireball_intelligence import FireballRepository, summarize, replacement_outcomes
 from .magic_ticket_settings import load_settings
+
+class NumericItem(QTableWidgetItem):
+    def __init__(self, text, value):
+        super().__init__(text)
+        self.setData(Qt.ItemDataRole.UserRole, value)
+
+    def __lt__(self, other):
+        return self.data(Qt.ItemDataRole.UserRole) < other.data(Qt.ItemDataRole.UserRole)
+
+
+def populate_fireball_table(table, stats, count):
+    header = table.horizontalHeader()
+    column, order = header.sortIndicatorSection(), header.sortIndicatorOrder()
+    table.setSortingEnabled(False)
+    try:
+        table.clearContents()
+        for row, (i, n, weight, share) in enumerate(stats):
+            for col, (label, value) in enumerate((
+                (str(i), i), (str(n), n), (f"{weight:.4f}", weight),
+                (f"{share:.2%}" if count else "—", share),
+            )):
+                table.setItem(row, col, NumericItem(label, value))
+    finally:
+        header.setSortIndicator(column, order)
+        table.setSortingEnabled(True)
+
 
 class Signals(QObject):
     done = Signal(int, object, object)
@@ -45,6 +71,10 @@ def install_fireball_workspace(window):
     table = QTableWidget(10,4)
     table.setHorizontalHeaderLabels(["Digit","Occurrences","Weighted count","Weighted share"])
     table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+    table.horizontalHeader().setSortIndicator(0, Qt.SortOrder.AscendingOrder)
+    table.setSortingEnabled(True)
+    table.horizontalHeader().setSectionsClickable(True)
+    table.horizontalHeader().setSortIndicatorShown(True)
     layout.addWidget(table)
     for length in (2,3,4,5):
         digits = "12345"[:length]
@@ -73,9 +103,7 @@ def install_fireball_workspace(window):
             status.setText("Fireball data unavailable: " + error)
             return
         stats, count, conflicts = result
-        for i, n, weight, share in stats:
-            for col, value in enumerate((str(i),str(n),f"{weight:.4f}",f"{share:.2%}" if count else "—")):
-                table.setItem(i,col,QTableWidgetItem(value))
+        populate_fireball_table(table, stats, count)
         status.setText(f"{count} recorded sessions; {conflicts} conflicting sessions excluded." if count else f"No matching Fireball results; {conflicts} conflicts excluded.")
     def run():
         token = state["token"]
