@@ -65,7 +65,7 @@ def install_magic_ticket(editor, provider, icon):
     target_date = QDateEdit(QDate.currentDate(), editor)
     target_date.setCalendarPopup(True)
     target_date.setDisplayFormat('MMM d, yyyy')
-    target_date.setMinimumDate(QDate.currentDate())
+    target_date.setDateRange(QDate.currentDate(), QDate(9999, 12, 31))
     target_date.setToolTip('Select the intended drawing date for historical calendar matching. Does not schedule a purchase.')
     date_row.addWidget(target_date)
     status = QLabel('Manual mode', editor)
