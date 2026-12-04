@@ -1,5 +1,7 @@
 """Independent Fireball research workspace; no wager changes."""
 from datetime import date
+from collections import Counter
+from itertools import groupby
 from PySide6.QtCore import Qt, QTimer, QRunnable, QThreadPool, QObject, Signal, QSettings
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton, QTableWidget, QTableWidgetItem, QSpinBox, QDoubleSpinBox
 from .fireball_intelligence import FireballRepository, summarize, calendar_distance
@@ -31,6 +33,16 @@ def populate_fireball_table(table, stats, count):
         table.setSortingEnabled(True)
 
 
+def with_previous_occurrences(records):
+    """Count matching digits on strictly earlier dates in the filtered sample."""
+    counts = Counter()
+    for _, group in groupby(sorted(records, key=lambda r: r[0]), key=lambda r: r[0]):
+        same_day = tuple(group)
+        for record in same_day:
+            yield (*record, counts[record[2]])
+        counts.update(record[2] for record in same_day)
+
+
 def populate_history(table, records):
     header = table.horizontalHeader()
     column, order = header.sortIndicatorSection(), header.sortIndicatorOrder()
@@ -38,11 +50,11 @@ def populate_history(table, records):
     try:
         table.clearContents()
         table.setRowCount(len(records))
-        for row, (day, session, digit, distance, weight) in enumerate(records):
+        for row, (day, session, digit, distance, weight, previous) in enumerate(records):
             for col, (label, value) in enumerate((
                 (day.isoformat(), day.toordinal()), (session.title(), session),
                 (str(digit), digit), (str(distance), distance),
-                (f"{weight:.6f}", weight),
+                (f"{weight:.6f}", weight), (str(previous), previous),
             )):
                 table.setItem(row, col, NumericItem(label, value))
     finally:
@@ -69,7 +81,7 @@ class Job(QRunnable):
                            target=self.target, proximity_half_life=self.options["fireball_proximity"])[digit][2])
                 for day, session, digit in rows
             )
-            self.signals.done.emit(self.token, (*result, records), None)
+            self.signals.done.emit(self.token, (*result, tuple(with_previous_occurrences(records))), None)
         except Exception as exc:
             self.signals.done.emit(self.token, None, str(exc))
 
@@ -117,8 +129,12 @@ def install_fireball_workspace(window):
     table.horizontalHeader().setSortIndicatorShown(True)
     layout.addWidget(table, 1)
     layout.addWidget(QLabel("Historical Fireball drawing records"))
-    history = QTableWidget(0, 5)
-    history.setHorizontalHeaderLabels(["Drawing date", "Session", "Fireball", "Calendar distance (days)", "Historical weight"])
+    history = QTableWidget(0, 6)
+    history.setHorizontalHeaderLabels(["Drawing date", "Session", "Fireball", "Calendar distance (days)", "Historical weight", "Previous occurrences"])
+    history.horizontalHeaderItem(5).setToolTip(
+        "Occurrences of this Fireball digit on strictly earlier drawing dates "
+        "within the current calendar window, historical range and session filters."
+    )
     history.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     history.horizontalHeader().setSortIndicator(4, Qt.SortOrder.DescendingOrder)
     history.setSortingEnabled(True)
