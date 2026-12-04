@@ -103,7 +103,8 @@ def install_magic_ticket(editor, provider, icon):
         filters = []
         for p in panels:
             f = default_filters(p)
-            month, day = (target.month, target.day) if options["calendar"] == "today" else ((options["month"], options["day"]) if options["calendar"] == "custom" else (None,None))
+            # The main-window target date is authoritative for Magic Ticket.
+            month, day = target.month, target.day
             sessions = f.sessions if options["session"] == "panel" else (("midday","evening") if options["session"] == "both" else (options["session"],))
             filters.append(replace(f, as_of=end, year_from=start.year, year_until=end.year, month=month, day=day, sessions=sessions, weighting=WeightingMode(options["weighting"]), half_life_years=options["half_life"]))
         draws = [p.draw.currentData() for p in panels]
