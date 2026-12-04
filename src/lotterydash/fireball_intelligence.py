@@ -11,7 +11,15 @@ def replacement_outcomes(digits, fireball):
         raise ValueError("Invalid Fireball digit")
     return tuple(sorted({digits[:i] + str(fireball) + digits[i+1:] for i in range(len(digits))}))
 
-def summarize(rows, cutoff, half_life=10.0):
+def calendar_distance(day, target):
+    a = date(2000, day.month, day.day)
+    b = date(2000, target.month, target.day)
+    distance = abs((a-b).days)
+    return min(distance, 366-distance)
+
+def summarize(rows, cutoff, half_life=10.0, target=None, proximity_half_life=7.0):
+    if not isfinite(proximity_half_life) or proximity_half_life <= 0:
+        raise ValueError("Invalid calendar half-life")
     if not isfinite(half_life) or half_life <= 0:
         raise ValueError("Half-life must be positive and finite")
     counts = Counter()
@@ -24,7 +32,7 @@ def summarize(rows, cutoff, half_life=10.0):
             raise ValueError("Duplicate Fireball session")
         seen.add((day, session))
         counts[digit] += 1
-        weights[digit].append(2 ** (-(cutoff-day).days / 365.2425 / half_life))
+        weights[digit].append(2 ** (-(cutoff-day).days / 365.2425 / half_life) * (2 ** (-calendar_distance(day, target)/proximity_half_life) if target else 1.0))
     totals = {i: fsum(weights[i]) for i in range(10)}
     total = fsum(totals.values())
     return tuple((i, counts[i], totals[i], totals[i]/total if total else 0.0) for i in range(10))
@@ -36,7 +44,9 @@ class FireballRepository:
             database = Database()
         self.database = database
 
-    def load(self, target, session="both", start=date(1988,1,1), cutoff=None):
+    def load(self, target, session="both", start=date(1988,1,1), cutoff=None, radius=30):
+        if not 0 <= radius <= 183:
+            raise ValueError("Invalid calendar radius")
         cutoff = min(cutoff or date.today(), date.today())
         if session not in ("both", "midday", "evening") or start > cutoff:
             raise ValueError("Invalid research filters")
@@ -47,10 +57,9 @@ class FireballRepository:
                 SELECT draw_date, draw_period, digit, status
                 FROM lottery.fireball_results
                 WHERE draw_date BETWEEN %s AND %s
-                  AND EXTRACT(MONTH FROM draw_date) = %s
-                  AND EXTRACT(DAY FROM draw_date) = %s
                   AND draw_period = ANY(%s::text[])
                 ORDER BY draw_date, draw_period
-            """, (start, cutoff, target.month, target.day, sessions)).fetchall()
+            """, (start, cutoff, sessions)).fetchall()
         values = [tuple(r[k] for k in ("draw_date","draw_period","digit","status")) if isinstance(r, dict) else tuple(r) for r in rows]
+        values = [r for r in values if calendar_distance(r[0], target) <= radius]
         return tuple(r[:3] for r in values if r[3] == "available"), sum(r[3] != "available" for r in values)
