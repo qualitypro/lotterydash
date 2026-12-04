@@ -1,7 +1,7 @@
 """Independent Fireball research workspace; no wager changes."""
 from datetime import date
-from PySide6.QtCore import Qt, QTimer, QRunnable, QThreadPool, QObject, Signal
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton, QTableWidget, QTableWidgetItem
+from PySide6.QtCore import Qt, QTimer, QRunnable, QThreadPool, QObject, Signal, QSettings
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton, QTableWidget, QTableWidgetItem, QSpinBox, QDoubleSpinBox
 from .fireball_intelligence import FireballRepository, summarize, replacement_outcomes
 from .magic_ticket_settings import load_settings
 
@@ -42,8 +42,8 @@ class Job(QRunnable):
     def run(self):
         try:
             cutoff = min(date.today(), date.fromisoformat(self.options["end"])) if self.options["end"] else date.today()
-            rows, conflicts = FireballRepository().load(self.target, self.session, date.fromisoformat(self.options["start"]), cutoff)
-            result = (summarize(rows, cutoff, self.options["half_life"], target=self.target), len(rows), conflicts)
+            rows, conflicts = FireballRepository().load(self.target, self.session, date.fromisoformat(self.options["start"]), cutoff, radius=self.options["fireball_radius"])
+            result = (summarize(rows, cutoff, self.options["half_life"], target=self.target, proximity_half_life=self.options["fireball_proximity"]), len(rows), conflicts)
             self.signals.done.emit(self.token, result, None)
         except Exception as exc:
             self.signals.done.emit(self.token, None, str(exc))
@@ -52,7 +52,7 @@ def install_fireball_workspace(window):
     pane = QWidget(window.tabs)
     layout = QVBoxLayout(pane)
     layout.addWidget(QLabel("Fireball Intelligence — shared by Pick 2, Pick 3, Pick 4 and Pick 5"))
-    info = QLabel("One Fireball digit per drawing session. A Fireball replaces one winning-number position at a time; it is not a player-selected digit. Historical frequencies are descriptive. Uses dates within ±30 calendar days across historical years, with a 7-day proximity half-life and the configured historical recency half-life.")
+    info = QLabel("One Fireball digit per drawing session. A Fireball replaces one winning-number position at a time; it is not a player-selected digit. Historical frequencies are descriptive. Fireball weights are independent of winning-number weights. Adjust the Fireball-specific settings below.")
     info.setWordWrap(True)
     layout.addWidget(info)
     controls = QHBoxLayout()
@@ -65,6 +65,21 @@ def install_fireball_workspace(window):
     refresh = QPushButton("Refresh")
     controls.addWidget(refresh)
     layout.addLayout(controls)
+    weights = QHBoxLayout()
+    settings = QSettings("LotteryDash", "LotteryDash")
+    radius = QSpinBox()
+    radius.setRange(0, 183)
+    radius.setValue(settings.value("fireball/radius", 30, type=int))
+    proximity = QDoubleSpinBox()
+    proximity.setRange(0.5, 183)
+    proximity.setValue(settings.value("fireball/proximity", 7.0, type=float))
+    recency = QDoubleSpinBox()
+    recency.setRange(0.1, 100)
+    recency.setValue(settings.value("fireball/recency", 10.0, type=float))
+    for label, control in (("Calendar window ± days", radius), ("Calendar half-life (days)", proximity), ("Recency half-life (years)", recency)):
+        weights.addWidget(QLabel(label))
+        weights.addWidget(control)
+    layout.addLayout(weights)
     status = QLabel()
     status.setWordWrap(True)
     layout.addWidget(status)
@@ -107,13 +122,18 @@ def install_fireball_workspace(window):
         status.setText(f"{count} recorded sessions; {conflicts} conflicting sessions excluded." if count else f"No matching Fireball results; {conflicts} conflicts excluded.")
     def run():
         token = state["token"]
-        job = Job(token, selected_date(), session.currentData(), load_settings())
+        options = dict(load_settings())
+        options.update(half_life=recency.value(), fireball_radius=radius.value(), fireball_proximity=proximity.value())
+        job = Job(token, selected_date(), session.currentData(), options)
         state["jobs"][token] = job
         job.signals.done.connect(completed)
         QThreadPool.globalInstance().start(job)
     timer.timeout.connect(run)
     session.currentIndexChanged.connect(schedule)
     refresh.clicked.connect(schedule)
+    for key, control in (("radius", radius), ("proximity", proximity), ("recency", recency)):
+        control.valueChanged.connect(lambda value, k=key: settings.setValue("fireball/"+k, value))
+        control.valueChanged.connect(schedule)
     if target is not None:
         target.dateChanged.connect(schedule)
     window.tabs.addTab(pane,"Fireball")
