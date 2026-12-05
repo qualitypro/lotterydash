@@ -67,7 +67,7 @@ class ResultJob(QRunnable):
 class TodayResults(QWidget):
     def __init__(self, window, parent):
         super().__init__(parent)
-        self.window = window
+        self.host_window = window
         self.key = None
         self.job = None
         self.setObjectName("todayResults")
@@ -95,7 +95,7 @@ class TodayResults(QWidget):
 
     @Slot()
     def refresh(self):
-        game = self.window.game_selector.currentData()
+        game = self.host_window.game_selector.currentData()
         key = (game, florida_today())
         changed = key != self.key
         self.key = key
@@ -115,7 +115,7 @@ class TodayResults(QWidget):
     @Slot(object, object, object)
     def completed(self, key, results, error):
         self.job = None
-        if key != self.key or key != (self.window.game_selector.currentData(), florida_today()):
+        if key != self.key or key != (self.host_window.game_selector.currentData(), florida_today()):
             self.refresh()
             return
         for period, label in self.labels.items():
