@@ -7,13 +7,16 @@ from zoneinfo import ZoneInfo
 
 URL = "https://www.drawanalytics.com/api/v1/florida/fl_pick3/results"
 
-def download_api(start=None):
+def download_api(start=None, end=None, *, allow_empty=False):
     today = datetime.now(ZoneInfo("America/New_York")).date()
     start = start or today - timedelta(days=30)
+    end = end or today
+    if not start <= end <= today:
+        raise ValueError('Invalid API date window')
     records = {}
     offset = 0
     while True:
-        url = URL + "?" + urlencode(dict(start_date=start.isoformat(), end_date=today.isoformat(), limit=50, offset=offset))
+        url = URL + "?" + urlencode(dict(start_date=start.isoformat(), end_date=end.isoformat(), limit=50, offset=offset))
         with urlopen(Request(url, headers={"Accept":"application/json","User-Agent":"LotteryDash/0.1"}), timeout=30) as response:
             raw = response.read(2000001)
         if len(raw) > 2000000:
@@ -27,7 +30,7 @@ def download_api(start=None):
             day = date.fromisoformat(row["draw_date"])
             period = row["draw_time"]
             digits = row["numbers"]
-            if not start <= day <= today or period not in ("midday","evening") or len(digits)!=3 or any(type(n) is not int or not 0<=n<=9 for n in digits):
+            if not start <= day <= end or period not in ("midday","evening") or len(digits)!=3 or any(type(n) is not int or not 0<=n<=9 for n in digits):
                 raise ValueError("Invalid Pick 3 record")
             key = day, period
             if key in records:
@@ -38,7 +41,7 @@ def download_api(start=None):
             break
         if not rows:
             raise ValueError("Incomplete API pagination")
-    if not records:
+    if not records and not allow_empty:
         raise ValueError("No Pick 3 results returned")
     return records
 
