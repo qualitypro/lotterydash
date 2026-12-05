@@ -64,6 +64,19 @@ class ResultJob(QRunnable):
             self.signals.done.emit(self.key, {}, str(exc))
 
 
+class SyncJob(QRunnable):
+    def __init__(self):
+        super().__init__()
+        self.signals = ResultSignals()
+
+    def run(self):
+        try:
+            from .pick3_sync import synchronize
+            self.signals.done.emit(None, synchronize(), None)
+        except Exception as exc:
+            self.signals.done.emit(None, None, str(exc))
+
+
 class TodayResults(QWidget):
     def __init__(self, window, parent):
         super().__init__(parent)
@@ -85,13 +98,48 @@ class TodayResults(QWidget):
         self.refresh_button = QPushButton("Refresh")
         self.refresh_button.setToolTip("Check locally stored official results")
         layout.addWidget(self.refresh_button)
-        self.refresh_button.clicked.connect(self.refresh)
+        self.sync_job = None
+        self.sync_status = QLabel("Pick 3 sync pending")
+        self.sync_status.setTextFormat(Qt.TextFormat.PlainText)
+        layout.addWidget(self.sync_status)
+        self.refresh_button.setToolTip("Download official Pick 3 results and refresh local display")
+        self.refresh_button.clicked.connect(self.start_sync)
+        window.game_selector.currentIndexChanged.connect(self.start_sync)
+        self.sync_timer = QTimer(self)
+        self.sync_timer.setInterval(15 * 60 * 1000)
+        self.sync_timer.timeout.connect(self.start_sync)
+        self.sync_timer.start()
+        QTimer.singleShot(0, self.start_sync)
         window.game_selector.currentIndexChanged.connect(self.refresh)
         self.timer = QTimer(self)
         self.timer.setInterval(60000)
         self.timer.timeout.connect(self.refresh)
         self.timer.start()
         QTimer.singleShot(0, self.refresh)
+
+    @Slot()
+    def start_sync(self):
+        if self.host_window.game_selector.currentData() != "pick3":
+            self.refresh()
+            return
+        if self.sync_job is not None:
+            return
+        self.sync_status.setText("Downloading Pick 3…")
+        self.sync_job = SyncJob()
+        self.sync_job.signals.done.connect(self.sync_completed, Qt.ConnectionType.QueuedConnection)
+        QThreadPool.globalInstance().start(self.sync_job)
+
+    @Slot(object, object, object)
+    def sync_completed(self, key, result, error):
+        self.sync_job = None
+        if error:
+            self.sync_status.setText("Sync failed · local data")
+            self.sync_status.setToolTip(error)
+        else:
+            changed, latest = result
+            self.sync_status.setText(f"Archive: {latest:%b %d} · {changed} updated")
+            self.sync_status.setToolTip("Checked " + datetime.now().isoformat(timespec="seconds"))
+        self.refresh()
 
     @Slot()
     def refresh(self):
