@@ -2,8 +2,8 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal, Slot, Qt
-from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QPushButton
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal, Slot, Qt, QSettings
+from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QPushButton, QCheckBox
 
 PICK_GAMES = {"pick2": 2, "pick3": 3, "pick4": 4, "pick5": 5}
 
@@ -99,11 +99,17 @@ class TodayResults(QWidget):
         self.refresh_button.setToolTip("Check locally stored official results")
         layout.addWidget(self.refresh_button)
         self.sync_job = None
+        self.settings = QSettings("LotteryDash", "LotteryDash")
+        self.auto_download = QCheckBox("Auto-download")
+        self.auto_download.setChecked(self.settings.value("results/autoDownload", True, type=bool))
+        self.auto_download.setToolTip("Optional internet updates. Local projects and archive remain available.")
+        layout.addWidget(self.auto_download)
+        self.auto_download.toggled.connect(self.download_preference_changed)
         self.sync_status = QLabel("Pick 3 sync pending")
         self.sync_status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.sync_status)
-        self.refresh_button.setToolTip("Download DrawAnalytics and ScratchCheck results")
-        self.refresh_button.clicked.connect(self.start_sync)
+        self.refresh_button.setToolTip("Refresh local results; download updates only when enabled")
+        self.refresh_button.clicked.connect(self.manual_refresh)
         window.game_selector.currentIndexChanged.connect(self.start_sync)
         self.sync_timer = QTimer(self)
         self.sync_timer.setInterval(15 * 60 * 1000)
@@ -117,8 +123,26 @@ class TodayResults(QWidget):
         self.timer.start()
         QTimer.singleShot(0, self.refresh)
 
+    @Slot(bool)
+    def download_preference_changed(self, enabled):
+        self.settings.setValue("results/autoDownload", enabled)
+        if enabled:
+            self.start_sync()
+        else:
+            self.sync_status.setText("Local archive · downloads disabled")
+            self.refresh()
+
+    @Slot()
+    def manual_refresh(self):
+        self.refresh()
+        if self.auto_download.isChecked():
+            self.start_sync()
+
     @Slot()
     def start_sync(self):
+        if not self.auto_download.isChecked():
+            self.sync_status.setText("Local archive · downloads disabled")
+            return
         if self.host_window.game_selector.currentData() != "pick3":
             self.refresh()
             return
@@ -132,8 +156,10 @@ class TodayResults(QWidget):
     @Slot(object, object, object)
     def sync_completed(self, key, result, error):
         self.sync_job = None
-        if error:
-            self.sync_status.setText("Sync failed · local data")
+        if not self.auto_download.isChecked():
+            self.sync_status.setText("Local archive · downloads disabled")
+        elif error:
+            self.sync_status.setText("Update unavailable · local archive")
             self.sync_status.setToolTip(error)
         else:
             changed, latest = result
