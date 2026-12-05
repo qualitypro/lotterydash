@@ -829,6 +829,8 @@ def main():
     window.tabs.addTab(DeviceWorkspace(window.tabs), "Printers & scanners")
     from .fireball_workspace import install_fireball_workspace
     install_fireball_workspace(window)
+    from .today_results import install_today_results
+    install_today_results(window)
     install_navigation(window)
     from .mathematical_methodology import install_methodology_dock
     install_methodology_dock(window)
