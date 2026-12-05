@@ -17,7 +17,7 @@ def load_results(game, day):
     with Database().transaction() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         rows = conn.execute("""
-            SELECT c.draw_period, c.bonus_status,
+            SELECT c.draw_period, c.bonus_status, c.verification_status,
                    array_agg(n.number_value ORDER BY n.position)
                      FILTER (WHERE n.pool_code='main' AND n.number_role='main') AS digits,
                    array_agg(n.position ORDER BY n.position)
@@ -29,9 +29,9 @@ def load_results(game, day):
             JOIN lottery.jurisdictions j ON j.id=g.jurisdiction_id
             LEFT JOIN lottery.draw_numbers n ON n.revision_id=c.revision_id
             WHERE j.code='US-FL' AND g.code=%s AND c.draw_date=%s
-              AND c.verification_status IN ('official','reconciled')
+              AND c.verification_status IN ('official','reconciled','unverified')
               AND c.draw_period IN ('midday','evening')
-            GROUP BY c.draw_id,c.draw_period,c.bonus_status
+            GROUP BY c.draw_id,c.draw_period,c.bonus_status,c.verification_status
         """, (game, day)).fetchall()
     results = {}
     for row in rows:
@@ -43,7 +43,7 @@ def load_results(game, day):
         bonus = row["fireballs"] or []
         fireball = (bonus[0] if row["bonus_status"] in ("official","reconciled")
                     and len(bonus)==1 and 0 <= bonus[0] <= 9 else None)
-        results[row["draw_period"]] = (" ".join(map(str,digits)), fireball)
+        results[row["draw_period"]] = (" ".join(map(str,digits)) + (" (provisional)" if row["verification_status"]=="unverified" else ""), fireball)
     return results
 
 
@@ -62,19 +62,6 @@ class ResultJob(QRunnable):
             self.signals.done.emit(self.key, load_results(*self.key), None)
         except Exception as exc:
             self.signals.done.emit(self.key, {}, str(exc))
-
-
-class SyncJob(QRunnable):
-    def __init__(self):
-        super().__init__()
-        self.signals = ResultSignals()
-
-    def run(self):
-        try:
-            from .pick3_sync import synchronize
-            self.signals.done.emit(None, synchronize(), None)
-        except Exception as exc:
-            self.signals.done.emit(None, None, str(exc))
 
 
 class SyncJob(QRunnable):
@@ -115,7 +102,7 @@ class TodayResults(QWidget):
         self.sync_status = QLabel("Pick 3 sync pending")
         self.sync_status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.sync_status)
-        self.refresh_button.setToolTip("Download official Pick 3 results and refresh local display")
+        self.refresh_button.setToolTip("Download DrawAnalytics and ScratchCheck results")
         self.refresh_button.clicked.connect(self.start_sync)
         window.game_selector.currentIndexChanged.connect(self.start_sync)
         self.sync_timer = QTimer(self)
@@ -129,33 +116,6 @@ class TodayResults(QWidget):
         self.timer.timeout.connect(self.refresh)
         self.timer.start()
         QTimer.singleShot(0, self.refresh)
-        self.sync_job = None
-        self.sync_status = QLabel("Pick 3 API: waiting")
-        layout.addWidget(self.sync_status)
-        self.sync_timer = QTimer(self)
-        self.sync_timer.setInterval(900000)
-        self.sync_timer.timeout.connect(self.sync)
-        self.sync_timer.start()
-        self.refresh_button.clicked.connect(self.sync)
-        window.game_selector.currentIndexChanged.connect(self.sync)
-        QTimer.singleShot(0, self.sync)
-
-    @Slot()
-    def sync(self):
-        if self.host_window.game_selector.currentData() != "pick3" or self.sync_job is not None:
-            return
-        self.sync_status.setText("Pick 3 API: updating")
-        self.sync_job = SyncJob()
-        self.sync_job.signals.done.connect(self.sync_completed, Qt.ConnectionType.QueuedConnection)
-        QThreadPool.globalInstance().start(self.sync_job)
-
-    @Slot(object, object, object)
-    def sync_completed(self, key, result, error):
-        self.sync_job = None
-        self.sync_status.setText("Pick 3 API: failed" if error else f"Archive: {result[1]} · {result[0]} updated")
-        self.sync_status.setToolTip(error or "Last successful API synchronization")
-        self.refresh()
-
 
     @Slot()
     def start_sync(self):
@@ -178,7 +138,7 @@ class TodayResults(QWidget):
         else:
             changed, latest = result
             self.sync_status.setText(f"Archive: {latest:%b %d} · {changed} updated")
-            self.sync_status.setToolTip("Checked " + datetime.now().isoformat(timespec="seconds"))
+            self.sync_status.setToolTip("DrawAnalytics / ScratchCheck · Checked " + datetime.now().isoformat(timespec="seconds"))
         self.refresh()
 
     @Slot()
@@ -215,7 +175,7 @@ class TodayResults(QWidget):
                 digits, fireball = results[period]
                 value = digits + "  |  FB " + (str(fireball) if fireball is not None else "—")
             label.setText(period.title() + ": " + value)
-            label.setToolTip(error or "Official/reconciled results in local archive; not a live feed.")
+            label.setToolTip(error or "Local archive; provisional results are not independently confirmed.")
 
 
 def install_today_results(window):
