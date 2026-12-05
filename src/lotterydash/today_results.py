@@ -77,6 +77,19 @@ class SyncJob(QRunnable):
             self.signals.done.emit(None, None, str(exc))
 
 
+class SyncJob(QRunnable):
+    def __init__(self):
+        super().__init__()
+        self.signals = ResultSignals()
+
+    def run(self):
+        try:
+            from .pick3_sync import synchronize
+            self.signals.done.emit(None, synchronize(), None)
+        except Exception as exc:
+            self.signals.done.emit(None, None, str(exc))
+
+
 class TodayResults(QWidget):
     def __init__(self, window, parent):
         super().__init__(parent)
@@ -116,6 +129,33 @@ class TodayResults(QWidget):
         self.timer.timeout.connect(self.refresh)
         self.timer.start()
         QTimer.singleShot(0, self.refresh)
+        self.sync_job = None
+        self.sync_status = QLabel("Pick 3 API: waiting")
+        layout.addWidget(self.sync_status)
+        self.sync_timer = QTimer(self)
+        self.sync_timer.setInterval(900000)
+        self.sync_timer.timeout.connect(self.sync)
+        self.sync_timer.start()
+        self.refresh_button.clicked.connect(self.sync)
+        window.game_selector.currentIndexChanged.connect(self.sync)
+        QTimer.singleShot(0, self.sync)
+
+    @Slot()
+    def sync(self):
+        if self.host_window.game_selector.currentData() != "pick3" or self.sync_job is not None:
+            return
+        self.sync_status.setText("Pick 3 API: updating")
+        self.sync_job = SyncJob()
+        self.sync_job.signals.done.connect(self.sync_completed, Qt.ConnectionType.QueuedConnection)
+        QThreadPool.globalInstance().start(self.sync_job)
+
+    @Slot(object, object, object)
+    def sync_completed(self, key, result, error):
+        self.sync_job = None
+        self.sync_status.setText("Pick 3 API: failed" if error else f"Archive: {result[1]} · {result[0]} updated")
+        self.sync_status.setToolTip(error or "Last successful API synchronization")
+        self.refresh()
+
 
     @Slot()
     def start_sync(self):
