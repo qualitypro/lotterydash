@@ -21,7 +21,7 @@ class TransactionDatabase:
         yield self.connection
 
 
-def synchronize(database=None):
+def synchronize(database=None, *, recovery=None):
     database = database or Database()
     with database.transaction() as conn:
         game = conn.execute("""SELECT g.id FROM lottery.games g JOIN lottery.jurisdictions j
@@ -31,7 +31,12 @@ def synchronize(database=None):
         gid = game["id"]
         latest = conn.execute("SELECT max(draw_date) AS latest FROM lottery.current_draw_results WHERE game_id=%s", (gid,)).fetchone()["latest"]
     start = latest - timedelta(days=1) if latest else None
-    api, recent = download_api(start), download_recent()
+    if recovery is None:
+        api, recent = download_api(start), download_recent()
+    else:
+        api, recent = download_api(*recovery, allow_empty=True), {}
+        if not api:
+            return 0, recovery[1]
     records = merge_results(api, recent)
     changed = 0
     with database.transaction() as conn:
